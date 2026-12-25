@@ -1,0 +1,1205 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MuJoCo-SoftGrasp · FlexLab × G1-Shadow 软体抓取仿真实验汇报</title>
+<style>
+  :root {
+    --bg-canvas: #ffffff;
+    --bg-subtle: #f6f8fa;
+    --bg-inset: #eff2f5;
+    --border: #d0d7de;
+    --border-muted: #d8dee4;
+    --fg-default: #1f2328;
+    --fg-muted: #656d76;
+    --accent: #0969da;
+    --accent-subtle: #ddf4ff;
+    --success: #1a7f37;
+    --success-subtle: #dafbe1;
+    --danger: #cf222e;
+    --danger-subtle: #ffebe9;
+    --warn: #9a6700;
+    --warn-subtle: #fff8c5;
+    --done: #8250df;
+    --done-subtle: #fbefff;
+    --header-bg: #f6f8fa;
+    --code-bg: rgba(175, 184, 193, 0.2);
+  }
+  [data-theme="dark"] {
+    --bg-canvas: #0d1117;
+    --bg-subtle: #161b22;
+    --bg-inset: #010409;
+    --border: #30363d;
+    --border-muted: #21262d;
+    --fg-default: #e6edf3;
+    --fg-muted: #8b949e;
+    --accent: #58a6ff;
+    --accent-subtle: rgba(56, 139, 253, 0.15);
+    --success: #3fb950;
+    --success-subtle: rgba(46, 160, 67, 0.15);
+    --danger: #f85149;
+    --danger-subtle: rgba(248, 81, 73, 0.15);
+    --warn: #d29922;
+    --warn-subtle: rgba(187, 128, 9, 0.15);
+    --done: #a371f7;
+    --done-subtle: rgba(163, 113, 247, 0.15);
+    --header-bg: #010409;
+    --code-bg: rgba(110, 118, 129, 0.35);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", "PingFang SC", "Microsoft YaHei", Helvetica, Arial, sans-serif;
+    background: var(--bg-canvas); color: var(--fg-default); font-size: 14px; line-height: 1.6;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 88%; background: var(--code-bg); padding: 0.15em 0.4em; border-radius: 6px;
+  }
+
+  /* GitHub Top Repository Header */
+  .gh-header {
+    position: sticky; top: 0; z-index: 50;
+    background: var(--header-bg); border-bottom: 1px solid var(--border);
+  }
+  .gh-top {
+    max-width: 1180px; margin: 0 auto; padding: 12px 24px 0;
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  }
+  .repo-crumb { display: flex; align-items: center; gap: 8px; font-size: 18px; }
+  .repo-crumb svg { fill: var(--fg-muted); flex-shrink: 0; }
+  .repo-crumb .owner { color: var(--accent); font-weight: 400; }
+  .repo-crumb .slash { color: var(--fg-muted); }
+  .repo-crumb .repo { color: var(--accent); font-weight: 600; }
+  .repo-label { font-size: 12px; font-weight: 500; color: var(--fg-muted); border: 1px solid var(--border); border-radius: 2em; padding: 1px 8px; margin-left: 4px; }
+  .gh-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .gh-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--bg-subtle); color: var(--fg-default);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 5px 12px; font-size: 12.5px; font-weight: 500; cursor: pointer;
+    transition: background .15s, border-color .15s;
+  }
+  .gh-btn:hover { background: var(--bg-inset); text-decoration: none; }
+  .gh-btn.active { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+  .gh-count { background: var(--code-bg); border-radius: 2em; padding: 0 6px; font-size: 11.5px; font-weight: 600; }
+
+  /* Primary Top-Level Project Switcher (GitHub Underline Tabs) */
+  .gh-nav {
+    max-width: 1180px; margin: 10px auto 0; padding: 0 24px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .gh-tabs { display: flex; gap: 4px; flex-wrap: wrap; overflow: visible; }
+  .gh-tab {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 10px 14px; color: var(--fg-default); font-size: 14px; font-weight: 500;
+    background: transparent; border: none; border-bottom: 2px solid transparent;
+    cursor: pointer; white-space: nowrap; transition: background .15s;
+  }
+  .gh-tab:hover { background: var(--code-bg); border-radius: 6px 6px 0 0; }
+  .gh-tab.current { font-weight: 700; border-bottom-color: #fd8c73; }
+  .sub-anchors { display: flex; gap: 12px; font-size: 12.5px; padding-bottom: 6px; flex-wrap: wrap; }
+  .sub-anchors a { color: var(--fg-muted); }
+  .sub-anchors a:hover { color: var(--accent); }
+
+  /* Views */
+  .view-pane { display: none; }
+  .view-pane.active { display: block; }
+
+  /* Main README Box */
+  .container { max-width: 1180px; margin: 22px auto 64px; padding: 0 24px; }
+  .readme-box { border: 1px solid var(--border); border-radius: 6px; background: var(--bg-canvas); overflow: hidden; }
+  .readme-bar {
+    background: var(--bg-subtle); border-bottom: 1px solid var(--border); padding: 10px 16px;
+    display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; flex-wrap: wrap; gap: 8px;
+  }
+  .readme-body { padding: 28px 32px 36px; }
+  @media (max-width: 720px) { .readme-body { padding: 20px 16px; } }
+
+  .md h1 { font-size: 27px; font-weight: 600; padding-bottom: 0.35em; border-bottom: 1px solid var(--border-muted); margin-bottom: 14px; }
+  .md h2 {
+    font-size: 20px; font-weight: 600; padding-bottom: 0.3em; border-bottom: 1px solid var(--border-muted);
+    margin: 32px 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .md h3 { font-size: 15px; font-weight: 600; margin: 16px 0 8px; }
+  .md p { margin-bottom: 14px; }
+  .muted { color: var(--fg-muted); }
+
+  .shields { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 20px; }
+  .shield { display: inline-flex; font-size: 12px; font-weight: 600; border-radius: 4px; overflow: hidden; border: 1px solid var(--border); }
+  .shield .k { background: #555; color: #fff; padding: 2px 8px; }
+  .shield .v { padding: 2px 8px; color: #fff; }
+  .v-blue { background: #0969da; }
+  .v-green { background: #1a7f37; }
+  .v-purple { background: #8250df; }
+  .v-gray { background: #57606a; }
+
+  .gh-alert { border-left: 4px solid var(--accent); background: var(--bg-subtle); padding: 12px 16px; border-radius: 0 6px 6px 0; margin: 16px 0; font-size: 13.5px; }
+  .gh-alert.success { border-left-color: var(--success); }
+  .gh-alert-title { font-weight: 600; margin-bottom: 4px; color: var(--accent); }
+  .gh-alert.success .gh-alert-title { color: var(--success); }
+
+  .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 12px; margin: 18px 0 24px; }
+  .stat-card { border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px; background: var(--bg-subtle); }
+  .stat-card .s-label { font-size: 12px; color: var(--fg-muted); font-weight: 500; }
+  .stat-card .s-val { font-size: 22px; font-weight: 700; margin: 4px 0 2px; }
+  .stat-card .s-note { font-size: 12px; color: var(--fg-muted); }
+
+  .demo-grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; align-items: start; margin-top: 12px; }
+  @media (max-width: 920px) { .demo-grid { grid-template-columns: 1fr; } }
+  .demo-box { border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--bg-canvas); }
+  .demo-box video { width: 100%; display: block; max-height: 450px; background: #000; }
+  .demo-toolbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 8px 12px; background: var(--bg-subtle); border-top: 1px solid var(--border);
+  }
+  .demo-title { font-weight: 600; font-size: 13.5px; }
+  .demo-desc-box { padding: 12px 14px; border-top: 1px solid var(--border-muted); font-size: 13px; }
+  .pill { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 2em; margin-right: 6px; margin-bottom: 6px; border: 1px solid transparent; }
+  .pill-blue { background: var(--accent-subtle); color: var(--accent); border-color: rgba(9,105,218,0.2); }
+  .pill-green { background: var(--success-subtle); color: var(--success); border-color: rgba(26,127,55,0.2); }
+  .pill-purple { background: var(--done-subtle); color: var(--done); border-color: rgba(130,80,223,0.2); }
+  .pill-red { background: var(--danger-subtle); color: var(--danger); border-color: rgba(207,34,46,0.2); }
+
+  .clip-panel { border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .clip-panel-head { padding: 8px 12px; background: var(--bg-subtle); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13px; font-weight: 600; }
+  .clip-list { max-height: 450px; overflow-y: auto; }
+  .clip-row {
+    width: 100%; text-align: left; border: none; border-bottom: 1px solid var(--border-muted);
+    background: var(--bg-canvas); color: var(--fg-default); padding: 10px 12px; cursor: pointer; display: block;
+  }
+  .clip-row:last-child { border-bottom: none; }
+  .clip-row:hover { background: var(--bg-subtle); }
+  .clip-row.active { background: var(--accent-subtle); box-shadow: inset 3px 0 0 var(--accent); }
+  .clip-row .t { font-weight: 600; font-size: 13px; }
+  .clip-row .s { font-size: 12px; color: var(--fg-muted); margin-top: 2px; }
+
+  .table-wrap { overflow-x: auto; margin: 14px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 8px 11px; border: 1px solid var(--border); text-align: left; white-space: nowrap; }
+  th { background: var(--bg-subtle); font-weight: 600; }
+  tbody tr:nth-child(even) { background: var(--bg-subtle); }
+  .pos { color: var(--success); font-weight: 600; }
+  .neg { color: var(--danger); font-weight: 600; }
+  .row-hi { background: var(--success-subtle) !important; }
+
+  .bar-panel { border: 1px solid var(--border); border-radius: 6px; padding: 16px; background: var(--bg-canvas); margin: 14px 0; }
+  .bar-item { margin-bottom: 12px; }
+  .bar-item:last-child { margin-bottom: 0; }
+  .bar-meta { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13px; margin-bottom: 4px; }
+  .track { height: 10px; background: var(--bg-inset); border: 1px solid var(--border-muted); border-radius: 99px; overflow: hidden; margin-bottom: 4px; }
+  .fill-old { height: 100%; background: #8c959f; border-radius: 99px; transition: width .35s ease; }
+  .fill-new { height: 100%; background: var(--success); border-radius: 99px; transition: width .35s ease; }
+
+  .fig-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin-top: 14px; }
+  .fig-box { border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--bg-subtle); cursor: zoom-in; }
+  .fig-box img { width: 100%; display: block; background: #ffffff; border-bottom: 1px solid var(--border-muted); }
+  .fig-cap { padding: 8px 12px; font-size: 12.5px; color: var(--fg-muted); }
+
+  .three-col { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 14px 0; }
+  .four-col { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 14px 0; }
+  @media (max-width: 960px) { .four-col { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 560px) { .four-col { grid-template-columns: 1fr; } }
+  .flow-wrap { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 14px 0; }
+  @media (max-width: 960px) { .flow-wrap { grid-template-columns: 1fr; } }
+  .flow-step {
+    text-align: left; border: 1px solid var(--border); border-radius: 6px; padding: 12px 13px;
+    background: var(--bg-subtle); color: var(--fg-default); cursor: pointer; position: relative; transition: .15s;
+  }
+  .flow-step:hover { border-color: var(--accent); }
+  .flow-step.active { background: var(--accent-subtle); border-color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
+  .flow-step .f-num { font-size: 11px; font-weight: 700; color: var(--accent); letter-spacing: 0.5px; }
+  .flow-step .f-title { font-size: 13.5px; font-weight: 700; margin: 3px 0; }
+  .flow-step .f-sub { font-size: 11.5px; color: var(--fg-muted); }
+  .flow-detail {
+    border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px;
+    background: var(--bg-canvas); margin-bottom: 18px; font-size: 13.5px;
+  }
+  .bucket-card { border: 1px solid var(--border); border-radius: 6px; padding: 14px; background: var(--bg-subtle); border-top: 3px solid var(--accent); }
+  .bucket-card.b-green { border-top-color: var(--success); }
+  .bucket-card.b-blue { border-top-color: var(--accent); }
+  .bucket-card.b-red { border-top-color: var(--danger); }
+  .bucket-card.b-warn { border-top-color: var(--warn); }
+  .rate-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 13px; }
+  .rate-lbl { width: 150px; flex-shrink: 0; font-weight: 600; }
+  .rate-trk { flex: 1; height: 14px; background: var(--bg-inset); border: 1px solid var(--border-muted); border-radius: 99px; overflow: hidden; }
+  .rate-val { height: 100%; border-radius: 99px; }
+  @media (max-width: 900px) { .three-col { grid-template-columns: 1fr; } }
+  .pipe-card { border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px; background: var(--bg-subtle); }
+  .pipe-card h3 { margin: 0 0 8px; font-size: 14.5px; }
+  .pipe-card ul { padding-left: 16px; font-size: 13px; }
+  .pipe-card li { margin-bottom: 5px; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 12px; }
+  @media (max-width: 780px) { .two-col { grid-template-columns: 1fr; } }
+  .check-box { border: 1px solid var(--border); border-radius: 6px; padding: 16px; background: var(--bg-subtle); }
+  .check-box h3 { margin-top: 0; }
+  .check-box ul { padding-left: 18px; font-size: 13.5px; }
+  .check-box li { margin-bottom: 6px; }
+
+  .filter-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .scroll-table { max-height: 420px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; }
+  .scroll-table table { margin: 0; }
+  .scroll-table th { position: sticky; top: 0; z-index: 2; }
+
+  details.gh-details { border: 1px solid var(--border); border-radius: 6px; background: var(--bg-subtle); margin-top: 14px; overflow: hidden; }
+  details.gh-details summary { padding: 10px 14px; font-weight: 600; font-size: 13.5px; cursor: pointer; }
+  details.gh-details pre { margin: 0; padding: 14px 16px; background: var(--bg-inset); border-top: 1px solid var(--border); overflow-x: auto; font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.55; }
+
+  .lightbox { display: none; position: fixed; inset: 0; z-index: 100; background: rgba(1, 4, 9, 0.86); align-items: center; justify-content: center; padding: 24px; cursor: zoom-out; }
+  .lightbox.open { display: flex; }
+  .lightbox img { max-width: 94vw; max-height: 90vh; border-radius: 6px; background: #fff; border: 1px solid var(--border); }
+
+  footer {
+    max-width: 1180px; margin: 24px auto 48px; padding: 16px 24px 0;
+    border-top: 1px solid var(--border-muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    font-size: 12px; color: var(--fg-muted);
+  }
+</style>
+</head>
+<body>
+
+<header class="gh-header">
+  <div class="gh-top">
+    <div class="repo-crumb">
+      <svg height="16" width="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8Z"></path></svg>
+      <span class="owner">MuJoCo-SoftGrasp</span>
+      <span class="slash">/</span>
+      <span class="repo">FlexLab-x-G1-Shadow</span>
+      <span class="repo-label">Unified Showcase</span>
+    </div>
+    <div class="gh-actions">
+      <span class="gh-btn">FlexLab <span class="gh-count">360 + 200</span></span>
+      <span class="gh-btn">G1-Shadow <span class="gh-count" style="color:var(--success);">88/100</span></span>
+      <button class="gh-btn" id="themeToggle" onclick="toggleTheme()">🌙 Dark</button>
+    </div>
+  </div>
+  <div class="gh-nav">
+    <div class="gh-tabs">
+      <button class="gh-tab current" id="tab-flex" onclick="switchView('flex')">
+        🧪 FlexLab（固定臂 + PPO） <span class="gh-count">8 Demos</span>
+      </button>
+      <button class="gh-tab" id="tab-g1" onclick="switchView('g1')">
+        🤖 G1-Shadow（人形 100 场） <span class="gh-count">88%</span>
+      </button>
+      <button class="gh-tab" id="tab-data" onclick="switchView('data')">
+        📦 数据管线（Data &amp; QC） <span class="gh-count">5 Stages</span>
+      </button>
+    </div>
+    <div class="sub-anchors" id="anchors-flex">
+      <a href="#flex-demo">Demo</a>
+      <a href="#flex-v621">V6.2.1/V6.3.1</a>
+      <a href="#flex-ppo">PPO-200</a>
+      <a href="#flex-pipe">引擎管线</a>
+      <a href="#flex-honesty">证据边界</a>
+    </div>
+    <div class="sub-anchors" id="anchors-data" style="display:none;">
+      <a href="#dp-flow">5 阶段架构</a>
+      <a href="#dp-schema">多速率与 Schema</a>
+      <a href="#dp-qc">QC 与四桶分流</a>
+      <a href="#dp-tree">交付目录与校验</a>
+    </div>
+    <div class="sub-anchors" id="anchors-g1" style="display:none;">
+      <a href="#g1-demo">Demo</a>
+      <a href="#g1-results">100 场结果</a>
+      <a href="#g1-explorer">逐回合审计</a>
+      <a href="#g1-pipe">系统规格</a>
+      <a href="#g1-honesty">证据边界</a>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <!-- ================= VIEW 1: FLEXLAB ================= -->
+  <div class="view-pane active" id="view-flex">
+    <div class="readme-box">
+      <div class="readme-bar">
+        <span>README.md · Part I — FlexLab（Panda + 16-DoF Allegro 软体物理修订、触觉闭环与 PPO）</span>
+        <span class="muted">点击顶部标签可随时切换至 🤖 G1-Shadow 人形搬运展示</span>
+      </div>
+      <div class="readme-body md">
+        <h1>MuJoCo 软体抓取（一）：FlexLab 物理修订、PPO 纠偏与合成数据管线</h1>
+
+        <div class="shields">
+          <span class="shield"><span class="k">V6.2.1 L4</span><span class="v v-blue">49 → 69 / 100 (+20.0 pp)</span></span>
+          <span class="shield"><span class="k">V6.3 → V6.3.1</span><span class="v v-green">360 paired · +20.0 ~ +23.3 pp</span></span>
+          <span class="shield"><span class="k">Mesh QC Fail</span><span class="v v-green">46.2% → 4.2% (mesh_only 31→0)</span></span>
+          <span class="shield"><span class="k">PPO Triangle</span><span class="v v-purple">57 → 88 / 100 (p = 7.9×10⁻⁹)</span></span>
+          <span class="shield"><span class="k">FlexLab 2.0</span><span class="v v-gray">35 / 36 Adaptive</span></span>
+        </div>
+
+        <p>
+          <strong>FlexLab</strong> 聚焦于固定底座机械臂 + 16-DoF Allegro 灵巧手的软体大形变物理建模与闭环控制：通过编写 C 扩展抗体积塌陷项（<code>bulk.so</code>）与接触修订消除四面体单元翻转，完成 V6.2.1（<code>49→69/100</code>）与 V6.3.1 <strong>360 回合同种子配对复核</strong>，并在 <strong>PPO Holdout-200</strong> 上验证三棱柱 <code>+31.0 pp</code> 显著增益。
+        </p>
+
+        <div class="stat-row">
+          <div class="stat-card"><div class="s-label">V6.2.1 历史配对（L4 · 100 种子）</div><div class="s-val pos">49 → 69 / 100</div><div class="s-note">Δ +20.0 pp · <code>300000–300099</code></div></div>
+          <div class="stat-card"><div class="s-label">V6.3.1 同种子复核（C/WORK/SENSE）</div><div class="s-val pos">74 · 74 · 70 / 120</div><div class="s-note">相对 V6.3 +20.0 / +23.3 / +20.8 pp</div></div>
+          <div class="stat-card"><div class="s-label">网格质检异常率（V6.3→V6.3.1）</div><div class="s-val pos">-42.0 ~ -47.5 pp</div><div class="s-note">三组 <code>mesh_only</code> 全部 31/31/26 → 0</div></div>
+          <div class="stat-card"><div class="s-label">PPO Holdout-200（三棱柱）</div><div class="s-val" style="color:var(--done);">57 → 88 / 100</div><div class="s-note">Δ +31.0 pp（Stage 3: 5/33 → 23/33）</div></div>
+        </div>
+
+        <section id="flex-demo">
+          <h2><span>1. FlexLab 交互式仿真 Demo（8 段内嵌 MP4）</span><span class="muted" style="font-size:12.5px;font-weight:500;">支持 0.5× / 1.0× / 1.5× 倍速</span></h2>
+          <div class="demo-grid">
+            <div class="demo-box">
+              <video id="flexVideo" controls playsinline preload="auto" muted></video>
+              <div class="demo-toolbar">
+                <span class="demo-title" id="flexTitle">FlexLab 2.0 综合演示（89.6s）</span>
+                <div style="display:flex; gap:6px;">
+                  <button class="gh-btn" onclick="setFlexSpeed(0.5, this)">0.5×</button>
+                  <button class="gh-btn active" onclick="setFlexSpeed(1.0, this)">1.0×</button>
+                  <button class="gh-btn" onclick="setFlexSpeed(1.5, this)">1.5×</button>
+                </div>
+              </div>
+              <div class="demo-desc-box" id="flexMeta"></div>
+            </div>
+            <div class="clip-panel">
+              <div class="clip-panel-head">
+                <span>播放列表</span>
+                <div style="display:flex; gap:6px;">
+                  <button class="gh-btn active" onclick="filterFlexClips('all', this)">全部 (8)</button>
+                  <button class="gh-btn" onclick="filterFlexClips('flexlab', this)">主演示</button>
+                  <button class="gh-btn" onclick="filterFlexClips('ppo', this)">BC vs PPO (7)</button>
+                </div>
+              </div>
+              <div class="clip-list" id="flexClipList"></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="flex-v621">
+          <h2>
+            <span>2. V6.2.1 物理修订与 V6.3.1 360 回合配对验证</span>
+            <div style="display:flex; gap:6px;">
+              <button class="gh-btn active" onclick="renderV631('C', this)">组 C</button>
+              <button class="gh-btn" onclick="renderV631('WORK', this)">组 WORK</button>
+              <button class="gh-btn" onclick="renderV631('SENSE', this)">组 SENSE</button>
+            </div>
+          </h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>实验版本 / 控制组</th><th>种子范围 (n)</th><th>完整成功</th><th>Δ 完整成功 (95% CI)</th><th>网格异常（旧 → 新）</th><th>仅网格失败</th></tr></thead>
+              <tbody>
+                <tr class="row-hi"><td><strong>V6.2.1 原版 → 修订（历史参照）</strong></td><td><code>300000–300099</code> (100)</td><td class="pos">49 → 69 / 100 (69.0%)</td><td class="pos">+20.0 pp</td><td>历史归档汇总</td><td>—</td></tr>
+                <tr><td>V6.3 → V6.3.1 · <strong>C</strong></td><td><code>336000–336119</code> (120)</td><td class="pos">50 → 74 / 120 (61.7%)</td><td class="pos">+20.0 pp (+11.7 ~ +28.3)</td><td class="pos">55/119 → 5/119 (-42.0 pp)</td><td class="pos">31 → 0</td></tr>
+                <tr><td>V6.3 → V6.3.1 · <strong>WORK</strong></td><td><code>336000–336119</code> (120)</td><td class="pos">46 → 74 / 120 (61.7%)</td><td class="pos">+23.3 pp (+15.8 ~ +31.7)</td><td class="pos">66/120 → 11/120 (-45.8 pp)</td><td class="pos">31 → 0</td></tr>
+                <tr><td>V6.3 → V6.3.1 · <strong>SENSE</strong></td><td><code>336000–336119</code> (120)</td><td class="pos">45 → 70 / 120 (58.3%)</td><td class="pos">+20.8 pp (+13.3 ~ +29.2)</td><td class="pos">66/120 → 9/120 (-47.5 pp)</td><td class="pos">26 → 0</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="bar-panel">
+            <div id="v631SummaryBox" style="font-size:13.5px; margin-bottom:14px;"></div>
+            <div id="v631Bars"></div>
+          </div>
+          <div class="fig-grid">
+            <div class="fig-box" onclick="openLightbox('media/asset_01.png')"><img src="media/asset_02.png" alt="网格效应"><div class="fig-cap">图 1：V6.3 → V6.3.1 同种子配对网格异常大幅下降（点击放大）</div></div>
+            <div class="fig-box" onclick="openLightbox('media/asset_03.png')"><img src="media/asset_04.png" alt="控制载荷"><div class="fig-cap">图 2：FlexLab 2.0 固定 / 恒力 / 自适应三策略载荷与成功率对照（点击放大）</div></div>
+          </div>
+        </section>
+
+        <section id="flex-ppo">
+          <h2>3. FlexLab PPO 留出测试（Holdout-200 &amp; 无脉冲消融）</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>物体 / 条件</th><th>n</th><th>BC 完整成功</th><th>PPO 完整成功</th><th>配对 Δ (95% CI)</th><th>QC 失败（BC→PPO）</th><th>双侧 p</th></tr></thead>
+              <tbody>
+                <tr class="row-hi"><td><strong>三棱柱（总计）</strong></td><td>100</td><td>57/100 (57.0%)</td><td class="pos">88/100 (88.0%)</td><td class="pos">+31.0 pp (+23 ~ +40)</td><td class="pos">31 → 0</td><td><code>7.9×10⁻⁹</code></td></tr>
+                <tr><td>↳ Stage 1 / Stage 2 / Stage 3</td><td>34/33/33</td><td>33 · 19 · 5</td><td class="pos">34 · 31 · 23</td><td class="pos">Stage 3: +54.5 pp</td><td class="pos">31 → 0</td><td><code>4.0×10⁻⁵</code></td></tr>
+                <tr><td><strong>中空管（有脉冲扰动）</strong></td><td>100</td><td>56/100 (56.0%)</td><td class="neg">52/100 (52.0%)</td><td class="neg">-4.0 pp (-8 ~ -1)</td><td class="pos">37 → 2</td><td>0.125</td></tr>
+                <tr><td><strong>中空管（无脉冲消融）</strong></td><td>100</td><td>66/100 (66.0%)</td><td>66/100 (66.0%)</td><td>0.0 pp</td><td class="pos">34 → 0</td><td>1.0</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="fig-grid">
+            <div class="fig-box" onclick="openLightbox('media/asset_05.png')"><img src="media/asset_06.png" alt="PPO 效应"><div class="fig-cap">图 3：PPO 在三棱柱上跨阶段显著提升，中空管无显著正向收益（点击放大）</div></div>
+            <div class="fig-box" onclick="openLightbox('media/asset_07.png')"><img src="media/asset_08.png" alt="中空管消融"><div class="fig-cap">图 4：中空管有/无脉冲扰动结果拆解（点击放大）</div></div>
+          </div>
+        </section>
+
+        <section id="flex-pipe">
+          <h2>4. 仿真引擎、传感器建模与合成数据管线</h2>
+          <div class="three-col">
+            <div class="pipe-card">
+              <h3>🔧 物理求解与数值标定</h3>
+              <ul>
+                <li>4 类基础几何扩展至 36 个四面体软体变体。</li>
+                <li>C 扩展 <code>bulk.c → bulk.so</code>（<code>bulk_factor=4</code>）+ 接触 <code>solref=.003 1</code>。</li>
+                <li>减半步长 &amp; 3→5 层轴向网格细化敏感性标定。</li>
+              </ul>
+            </div>
+            <div class="pipe-card">
+              <h3>📡 多模态传感器与时钟解耦</h3>
+              <ul>
+                <li>物理 <code>1 ms</code> · 触觉 <code>100 Hz</code> · 控制 <code>50 Hz</code> · 导出 <code>25 Hz</code>。</li>
+                <li>212 触点法向/切向触觉，注入噪声、延迟与失效。</li>
+                <li>带噪 <code>perception.npz</code> 与后渲染视频严格隔离。</li>
+              </ul>
+            </div>
+            <div class="pipe-card">
+              <h3>📦 合成数据交付与自动 QC</h3>
+              <ul>
+                <li>批量导出 <code>HDF5 / CSV / 3-View MP4</code>，支持确定性重放。</li>
+                <li>120 份 RGB-D 逐文件 <code>SHA-256</code> 与 manifest 锁定。</li>
+                <li><code>min J ≤ 0.10</code> / 翻转 / <code>12 mm</code> 穿透自动四桶分流。</li>
+              </ul>
+            </div>
+          </div>
+          <details class="gh-details">
+            <summary>💻 Quick Reproduce（FlexLab 编译与 360 回合复现命令）</summary>
+<pre>gcc -O3 -fPIC -shared flexlab/bulk.c -o flexlab/bulk.so -lm
+cd ~/embodied_data/shadow_flex_grasp/flexlab/v6.3.1
+python tools/paired_l4.py preflight && bash run.sh run --suite ds631_l4 && bash run.sh summary --suite ds631_l4 && python tools/paired_l4.py compare</pre>
+          </details>
+        </section>
+
+        <section id="flex-honesty">
+          <h2>5. Scope &amp; Honesty（FlexLab 证据边界）</h2>
+          <div class="two-col">
+            <div class="check-box">
+              <h3 style="color:var(--success);">✅ 已严格验证</h3>
+              <ul>
+                <li>V6.2.1 物理修订 <strong>49/100 → 69/100 (+20.0 pp)</strong>；V6.3.1 360 回合复核三组均 <strong>+20.0~+23.3 pp</strong>，<code>mesh_only</code> 清零。</li>
+                <li>PPO Holdout-200 三棱柱 <strong>57→88/100 ($p=7.9\times10^{-9}$)</strong>，QC 失败 31→0。</li>
+                <li>FlexLab 2.0 36 组配对：固定 31/36，恒力/自适应 35/36（自适应峰值载荷低 4.1%）。</li>
+              </ul>
+            </div>
+            <div class="check-box">
+              <h3 style="color:var(--warn);">⚠️ 局限与边界</h3>
+              <ul>
+                <li>现存归档不含 V6.2.1 PPO 开关日志，故不宣称 V6.2.1 的 PPO 提升。</li>
+                <li><code>bulk_factor=4</code> 与 <code>solref</code> 为合并效应；同一物理下 WORK/SENSE 相对 C 未检出显著正向收益。</li>
+                <li>中空管薄壁搬运失持仍是主要瓶颈；全部为仿真评测，未经真机标定。</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= VIEW 2: G1-SHADOW ================= -->
+  <div class="view-pane" id="view-g1">
+    <div class="readme-box">
+      <div class="readme-bar">
+        <span>README.md · Part II — G1-Shadow（Unitree G1 浮动底座 + 5 指 Shadow Hand 100 场软体搬运）</span>
+        <span class="muted">点击顶部标签可随时切换回 🧪 FlexLab 固定臂展示</span>
+      </div>
+      <div class="readme-body md">
+        <h1>MuJoCo 软体抓取（二）：Unitree G1 + Shadow Hand 100 场全身软体搬运</h1>
+
+        <div class="shields">
+          <span class="shield"><span class="k">Clean Full Pass</span><span class="v v-green">88 / 100 (88.0%)</span></span>
+          <span class="shield"><span class="k">Each Shape ≥ 70%</span><span class="v v-green">PASS (75% ~ 100%)</span></span>
+          <span class="shield"><span class="k">Lift / Carry</span><span class="v v-blue">96% / 89%</span></span>
+          <span class="shield"><span class="k">Median Vision Err</span><span class="v v-purple">1.48 mm</span></span>
+          <span class="shield"><span class="k">Median min_J</span><span class="v v-gray">0.458 (0 Inversions)</span></span>
+        </div>
+
+        <p>
+          在共享 <strong>MuJoCo FEM 软体与 C 扩展 <code>bulk.so</code> 物理底层</strong>的基础上，针对 <strong>浮动底座 Unitree G1（29 关节 ONNX 步态）+ 5 指 Shadow Hand（20 驱动器）</strong> 独立设计了<strong>基于独立 <code>MjData</code> 分支的全状态仿真前瞻 MPC（ShadowHand-MPC7）</strong>——在线深拷贝仿真分支前瞻滚动优化 9 维抓握参数、搬运防滑与 3 模式释放（绝不回滚主任务），在 <strong>100 场全随机软体评测</strong>中实现 <strong>88/100（88.0%）</strong>完整通过质检，5 类软体全部超过 70%。
+        </p>
+
+        <div class="stat-row">
+          <div class="stat-card"><div class="s-label">完整通过质检（Clean Full）</div><div class="s-val pos">88 / 100 (88.0%)</div><div class="s-note"><code>overall_70: true</code> · <code>each_70: true</code></div></div>
+          <div class="stat-card"><div class="s-label">软方块 &amp; 软圆体</div><div class="s-val pos">20/20 · 20/20</div><div class="s-note">两类均达成 <strong>100%</strong> 完整搬运入篮</div></div>
+          <div class="stat-card"><div class="s-label">视觉定位中位误差</div><div class="s-val" style="color:var(--accent);">1.48 mm</div><div class="s-note">桌面随机区域 RGB-D 感知</div></div>
+          <div class="stat-card"><div class="s-label">四面体局部体积比 min_J</div><div class="s-val" style="color:var(--done);">0.458 (中位)</div><div class="s-note">88 场通过最低 0.198 · 0 翻转</div></div>
+        </div>
+
+        <section id="g1-demo">
+          <h2><span>1. G1-Shadow 交互式仿真 Demo（5 类软体精选示教）</span><span class="muted" style="font-size:12.5px;font-weight:500;">内嵌 H.264 MP4 · 支持倍速切换</span></h2>
+          <div class="demo-grid">
+            <div class="demo-box">
+              <video id="g1Video" controls playsinline preload="auto" muted></video>
+              <div class="demo-toolbar">
+                <span class="demo-title" id="g1Title">G1-Shadow-edit.mp4（5 类软体精选剪辑版）</span>
+                <div style="display:flex; gap:6px;">
+                  <button class="gh-btn" onclick="setG1Speed(0.5, this)">0.5×</button>
+                  <button class="gh-btn active" onclick="setG1Speed(1.0, this)">1.0×</button>
+                  <button class="gh-btn" onclick="setG1Speed(1.5, this)">1.5×</button>
+                </div>
+              </div>
+              <div class="demo-desc-box" id="g1Meta"></div>
+            </div>
+            <div class="clip-panel">
+              <div class="clip-panel-head"><span>视频切换</span></div>
+              <div id="g1ClipList"></div>
+              <div style="padding:12px; border-top:1px solid var(--border); background:var(--bg-subtle); font-size:12.5px;">
+                <strong>5 条精选样本明细（取自 88 场通过样本）：</strong>
+                <table style="margin-top:8px; font-size:12px;">
+                  <thead><tr><th>#</th><th>物体</th><th>种子</th><th>质量 / 模量</th><th>min_J</th></tr></thead>
+                  <tbody>
+                    <tr><td>01</td><td>软方块</td><td><code>1508051</code></td><td>39.6g / 20.4 kPa</td><td class="pos">0.655</td></tr>
+                    <tr><td>02</td><td>软长条</td><td><code>1649066</code></td><td>59.7g / 24.8 kPa</td><td class="pos">0.733</td></tr>
+                    <tr><td>03</td><td>软圆体</td><td><code>1649072</code></td><td>42.7g / 31.4 kPa</td><td class="pos">0.656</td></tr>
+                    <tr><td>04</td><td>软楔块</td><td><code>1508081</code></td><td>49.0g / 26.7 kPa</td><td class="pos">0.702</td></tr>
+                    <tr><td>05</td><td>空心软管</td><td><code>1508096</code></td><td>54.0g / 59.2 kPa</td><td class="pos">0.810</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="g1-results">
+          <h2>2. 100 场分类评测结果与演进对比</h2>
+          <div class="gh-alert success">
+            <div class="gh-alert-title">✅ 同平台演进跃升</div>
+            <strong>G1_Visual100 软体基线（50 场）</strong>：0/50 (0.0%) →
+            <strong>soft80/study（50 场）</strong>：5/50 (10.0%) →
+            <strong>ShadowHand-MPC7（100 场）</strong>：<strong class="pos">88/100 (88.0%)</strong>，5 类软体全部 ≥ 75%。
+          </div>
+          <div class="bar-panel" id="g1ShapeBars"></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>软体类别</th><th>n</th><th>Lift</th><th>Carry</th><th>Passed (Clean Full)</th><th>失败归因（共 12 例）</th></tr></thead>
+              <tbody>
+                <tr class="row-hi"><td><strong>soft_sponge_cube（软方块）</strong></td><td>20</td><td>20/20</td><td>20/20</td><td class="pos">20/20 (100.0%)</td><td>—</td></tr>
+                <tr class="row-hi"><td><strong>soft_round（软圆体）</strong></td><td>20</td><td>20/20</td><td>20/20</td><td class="pos">20/20 (100.0%)</td><td>—</td></tr>
+                <tr><td><strong>soft_bar（软长条）</strong></td><td>20</td><td>18/20</td><td>18/20</td><td class="pos">17/20 (85.0%)</td><td><code>tactile_contact_lost</code>: 2 · <code>placement</code>: 1</td></tr>
+                <tr><td><strong>soft_hollow_tube（空心软管）</strong></td><td>20</td><td>20/20</td><td>16/20</td><td class="pos">16/20 (80.0%)</td><td><code>palm_target_unreachable</code>: 3 · <code>lost_before_delivery</code>: 1</td></tr>
+                <tr><td><strong>soft_wedge（软楔块）</strong></td><td>20</td><td>18/20</td><td>15/20</td><td class="pos">15/20 (75.0%)</td><td><code>tactile_contact_lost</code>: 5</td></tr>
+                <tr class="row-hi"><td><strong>总计</strong></td><td><strong>100</strong></td><td><strong>96%</strong></td><td><strong>89%</strong></td><td class="pos"><strong>88/100 (88.0%)</strong></td><td>失接触 7 · IK 不可达 3 · 放置 1 · 途中掉落 1</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="g1-explorer">
+          <h2><span>3. 100 场逐回合数据浏览器（cases100.csv）</span><span id="g1ExplorerCount" class="muted" style="font-size:12.5px;font-weight:500;">显示 100 / 100 条</span></h2>
+          <div class="filter-bar">
+            <button class="gh-btn active" onclick="setG1Shape('all', this)">全部物体</button>
+            <button class="gh-btn" onclick="setG1Shape('soft_sponge_cube', this)">软方块</button>
+            <button class="gh-btn" onclick="setG1Shape('soft_bar', this)">软长条</button>
+            <button class="gh-btn" onclick="setG1Shape('soft_round', this)">软圆体</button>
+            <button class="gh-btn" onclick="setG1Shape('soft_wedge', this)">软楔块</button>
+            <button class="gh-btn" onclick="setG1Shape('soft_hollow_tube', this)">空心软管</button>
+            <span style="margin-left:auto; display:flex; gap:6px;">
+              <button class="gh-btn active" onclick="setG1Pass('all', this)">全部 (100)</button>
+              <button class="gh-btn" onclick="setG1Pass('pass', this)">仅通过 (88)</button>
+              <button class="gh-btn" onclick="setG1Pass('fail', this)">仅失败 (12)</button>
+            </span>
+          </div>
+          <div class="scroll-table">
+            <table>
+              <thead><tr><th>Seed</th><th>物体</th><th>状态</th><th>Outcome / Stop</th><th>质量(g)</th><th>模量(kPa)</th><th>摩擦 μ</th><th>视觉(mm)</th><th>min_J</th><th>耗时(s)</th></tr></thead>
+              <tbody id="g1CasesTbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="g1-pipe">
+          <h2>4. 仿真系统、数据交付规格与确定性回放</h2>
+          <div class="three-col">
+            <div class="pipe-card">
+              <h3>🤖 全身与灵巧手耦合</h3>
+              <ul>
+                <li>29 维 G1 全身力矩 + ONNX 步态 + 20 维 Shadow Hand。</li>
+                <li>沿用 FEM 软体与 <code>bulk.so</code>，中位 <code>min_J = 0.458</code>。</li>
+              </ul>
+            </div>
+            <div class="pipe-card">
+              <h3>🎯 全链路质检门槛</h3>
+              <ul>
+                <li>同时校验抓起、搬运、入篮静置、上身复位（0.0068 rad）。</li>
+                <li>视觉定位中位误差 <code>1.48 mm</code>，中位耗时 <code>33.56 s</code>。</li>
+              </ul>
+            </div>
+            <div class="pipe-card">
+              <h3>📦 可移植数据交付</h3>
+              <ul>
+                <li><code>trajectory.npz</code>（0.02 s）、<code>controls.csv</code>、<code>events.jsonl</code>。</li>
+                <li>附 <code>scene.xml / g1.xml / assets</code> 与 <code>replay.py --verify</code>。</li>
+              </ul>
+            </div>
+          </div>
+          <details class="gh-details">
+            <summary>💻 Quick Reproduce（G1-Shadow-Demos 确定性回放校验命令）</summary>
+<pre>python -m pip install -r requirements.txt
+python replay.py --verify
+python replay.py 1
+python replay.py 4 --speed 0.5</pre>
+          </details>
+        </section>
+
+        <section id="g1-honesty">
+          <h2>5. Scope &amp; Honesty（G1-Shadow 证据边界）</h2>
+          <div class="two-col">
+            <div class="check-box">
+              <h3 style="color:var(--success);">✅ 已验证</h3>
+              <ul>
+                <li>100 场随机软体测试 <strong>88/100（88.0%）</strong>通过完整质检，5 类均 ≥ 75%。</li>
+                <li>全部 100 场成功与 12 场失败记录完整保存在 <code>cases100.csv</code> 可审计。</li>
+              </ul>
+            </div>
+            <div class="check-box">
+              <h3 style="color:var(--warn);">⚠️ 局限与边界</h3>
+              <ul>
+                <li>控制器在仿真中使用全状态预测（Predictive MPC）；5 条精选示教不用于估计成功率。</li>
+                <li>49 维 <code>ctrl</code>（0.02 s）非真机 1 kHz 底层流；观众视角视频不等同于板载相机观测。</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= VIEW 3: DATA PIPELINE ================= -->
+  <div class="view-pane" id="view-data">
+    <div class="readme-box">
+      <div class="readme-bar">
+        <span>README.md · Part III — 仿真合成数据管线与自动化 QC 审计（Synthetic Data &amp; Verification Pipeline）</span>
+        <span class="muted">统一服务 FlexLab 与 G1-Shadow · 确定性复现 &amp; 全链路哈希可追溯</span>
+      </div>
+      <div class="readme-body md">
+        <h1>MuJoCo 软体合成数据管线与自动化 QC 工程体系</h1>
+
+        <div class="shields">
+          <span class="shield"><span class="k">Physics</span><span class="v v-blue">1 ms (1000 Hz)</span></span>
+          <span class="shield"><span class="k">Tactile</span><span class="v v-purple">212 pts · 100 Hz</span></span>
+          <span class="shield"><span class="k">Control</span><span class="v v-green">50 Hz · Aligned</span></span>
+          <span class="shield"><span class="k">Render</span><span class="v v-gray">25 Hz · 3-View MP4</span></span>
+          <span class="shield"><span class="k">Integrity</span><span class="v v-green">SHA-256 + 4-Bucket QC</span></span>
+        </div>
+
+        <p>
+          面向具身智能仿真数据工程的核心痛点——<strong>物理失真混入训练集、RGB-D 输入与后渲染泄露、坏样本丢失导致指标虚高、无法确定性复现</strong>——本系统构建了从“程序化软体资产生成 → 多速率无渲染批量采样 → SHA-256 校验与物理 QC 拦截 → 四桶分流交付 → 确定性重放验证”的端到端闭环。
+        </p>
+
+        <section id="dp-flow">
+          <h2><span>1. 五阶段端到端数据流架构（点击任意阶段查看输入/输出与防错机制）</span></h2>
+          <div class="flow-wrap" id="flowSteps">
+            <button class="flow-step active" onclick="selectStage(0, this)">
+              <div class="f-num">STAGE 01</div>
+              <div class="f-title">资产与随机化</div>
+              <div class="f-sub">FEM 软体生成 · 物理参数随机化</div>
+            </button>
+            <button class="flow-step" onclick="selectStage(1, this)">
+              <div class="f-num">STAGE 02</div>
+              <div class="f-title">多速率仿真采集</div>
+              <div class="f-sub">1ms 物理 · 100Hz 触觉 · 50Hz 控制</div>
+            </button>
+            <button class="flow-step" onclick="selectStage(2, this)">
+              <div class="f-num">STAGE 03</div>
+              <div class="f-title">哈希校验与自动 QC</div>
+              <div class="f-sub">SHA-256 · min_J · 12mm 穿透</div>
+            </button>
+            <button class="flow-step" onclick="selectStage(3, this)">
+              <div class="f-num">STAGE 04</div>
+              <div class="f-title">四桶分流与交付</div>
+              <div class="f-sub">HDF5 / NPZ / CSV / 3-View MP4</div>
+            </button>
+            <button class="flow-step" onclick="selectStage(4, this)">
+              <div class="f-num">STAGE 05</div>
+              <div class="f-title">确定性重放与审计</div>
+              <div class="f-sub">replay.py --verify · Bootstrap CI</div>
+            </button>
+          </div>
+          <div class="flow-detail" id="flowDetail"></div>
+        </section>
+
+        <section id="dp-schema">
+          <h2>
+            <span>2. 多速率时钟对齐与数据 Schema</span>
+            <div style="display:flex; gap:6px;">
+              <button class="gh-btn active" onclick="renderSchema('flex', this)">FlexLab Schema (HDF5/NPZ)</button>
+              <button class="gh-btn" onclick="renderSchema('g1', this)">G1-Shadow Schema (NPZ/CSV)</button>
+            </div>
+          </h2>
+
+          <div class="bar-panel">
+            <div style="font-size:13px; font-weight:600; margin-bottom:10px;">多速率仿真时钟解耦（避免高频物理抖动与低频渲染互相阻塞）</div>
+            <div class="rate-bar"><span class="rate-lbl">物理仿真 (1000 Hz)</span><div class="rate-trk"><div class="rate-val" style="width:100%; background:#0969da;"></div></div><span class="muted"><code>dt = 1 ms</code> · MuJoCo FEM + <code>bulk.so</code></span></div>
+            <div class="rate-bar"><span class="rate-lbl">触觉采样 (100 Hz)</span><div class="rate-trk"><div class="rate-val" style="width:65%; background:#8250df;"></div></div><span class="muted"><code>10 ms</code> · 212 触点法向/切向 + 噪声/延迟/失效</span></div>
+            <div class="rate-bar"><span class="rate-lbl">策略控制 (50 Hz)</span><div class="rate-trk"><div class="rate-val" style="width:42%; background:#1a7f37;"></div></div><span class="muted"><code>20 ms</code> · <code>ctrl[k]</code> 与区间初态严格对齐</span></div>
+            <div class="rate-bar" style="margin-bottom:0;"><span class="rate-lbl">视频导出 (25 Hz)</span><div class="rate-trk"><div class="rate-val" style="width:24%; background:#656d76;"></div></div><span class="muted"><code>40 ms</code> · 后渲染三视角 MP4（与策略感知隔离）</span></div>
+          </div>
+
+          <div class="table-wrap" id="schemaTableWrap"></div>
+        </section>
+
+        <section id="dp-qc">
+          <h2>3. 自动化 QC 门槛与四桶分流机制（零丢弃、全追溯）</h2>
+          <p>所有仿真回合无论成败均完整落盘，经机检自动分流至 4 个互斥数据桶，杜绝“只报喜不报忧”与“脏数据污染训练集”：</p>
+
+          <div class="four-col">
+            <div class="bucket-card b-green">
+              <h3>✅ candidate.csv</h3>
+              <p style="font-size:12.5px; margin-bottom:6px;"><strong>完整成功候选集</strong></p>
+              <p class="muted" style="font-size:12px; margin:0;">全部阶段门 + 终态静置 + 零物理/数值异常通过，可直接进入下游模仿学习/策略训练集（注意按种子分组切分防同种子泄露）。</p>
+            </div>
+            <div class="bucket-card b-blue">
+              <h3>🎯 task_failure.csv</h3>
+              <p style="font-size:12.5px; margin-bottom:6px;"><strong>物理正常 · 任务失败</strong></p>
+              <p class="muted" style="font-size:12px; margin:0;">网格/穿透/数值均健康，但出现搬运失持（<code>not_carried</code>）、放置偏出（<code>outside_plate</code>）或触觉脱接触，用于算法失败归因。</p>
+            </div>
+            <div class="bucket-card b-red">
+              <h3>🚨 quarantine.csv</h3>
+              <p style="font-size:12.5px; margin-bottom:6px;"><strong>物理/数值异常隔离</strong></p>
+              <p class="muted" style="font-size:12px; margin:0;">触发 <code>min_J ≤ 0.10</code>、四面体翻转、环境穿透 <code>&gt;12 mm</code>、机器人碰盘或 NaN/求解器告警；V6.3.1 物理修订正是靠此桶发现并将 <code>mesh_only</code> 从 31 清零。</p>
+            </div>
+            <div class="bucket-card b-warn">
+              <h3>🧭 planning.csv</h3>
+              <p style="font-size:12.5px; margin-bottom:6px;"><strong>前置感知/规划失败</strong></p>
+              <p class="muted" style="font-size:12px; margin:0;">RGB-D 分割失败、IK 不可达（<code>palm_target_unreachable</code>）或路径防撞无解；保留在完整任务分母中，不计入 QC 实测分母。</p>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>质检维度</th><th>硬性工程阈值</th><th>覆盖平台</th><th>实测审计价值</th></tr></thead>
+              <tbody>
+                <tr><td><strong>软体网格质量</strong></td><td><code>min_J &gt; 0.10</code> 且 <code>flipped_elements == 0</code></td><td>FlexLab + G1</td><td>V6.3→V6.3.1 捕获并消除 31/31/26 例 <code>mesh_only</code>；G1 88 场通过中位 <code>0.458</code></td></tr>
+                <tr><td><strong>接触与碰撞安全</strong></td><td>环境穿透 <code>≤ 12 mm</code> · 0 机器人碰盘/碰桌</td><td>FlexLab + G1</td><td>防止穿透穿模产生虚假抓持力</td></tr>
+                <tr><td><strong>输入与复现一致性</strong></td><td>120 份 RGB-D 逐文件 <code>SHA-256</code> + manifest digest</td><td>FlexLab + G1</td><td>确保跨版本配对实验（V6.3 vs V6.3.1）输入逐字节一致</td></tr>
+                <tr><td><strong>时间轴与数值健康</strong></td><td>无 NaN/Inf · 无 solver warning · <code>qpos</code> 确定性重放一致</td><td>FlexLab + G1</td><td>905009 三策略重跑 <code>qpos</code> 完全一致；G1 5 条精选全部通过 <code>--verify</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="dp-tree">
+          <h2>4. 交付目录结构与一键校验命令</h2>
+          <details class="gh-details" open>
+            <summary>📁 标准化合成数据交付包结构（FlexLab + G1-Shadow）</summary>
+<pre>deliverable_bundle/
+├── manifest.json / SHA256SUMS / RECORDS.sha256   # 全链路版本与文件级哈希锁定
+├── summary.json / cases100.csv / index.csv       # 汇总指标与逐回合可审计元数据
+├── buckets/
+│   ├── candidate.csv                             # 通过机检的成功训练候选
+│   ├── task_failure.csv                          # 正常任务失败（供策略迭代）
+│   ├── quarantine.csv                            # 物理/数值异常隔离桶
+│   └── planning.csv                              # 视觉/IK 前置失败桶
+├── episodes/&lt;seed&gt;/
+│   ├── scene.xml / g1.xml / assets/              # 可移植独立仿真场景
+│   ├── perception.npz                            # 策略实际使用的带噪初始 RGB-D（防泄露）
+│   ├── trajectory.npz / controls.csv             # 0.02s 逐帧 qpos/qvel/ctrl/tactile/min_J
+│   ├── events.jsonl / result.json                # 阶段切换事件与完整 QC 验收单
+│   └── episode.h5                                # 精选样本 HDF5（RGB + 毫米深度 + 相机外参）
+└── videos/ &amp; replay.py                           # 三视角 MP4 + 确定性逐帧重放校验脚本</pre>
+          </details>
+
+          <details class="gh-details" open>
+            <summary>🧪 一键校验与复现命令（Preflight / Test / Replay Verify）</summary>
+<pre># 1. FlexLab 2.0：校验资产、轨迹哈希、时间轴、视频解码与 905009 确定性重复试验
+bash lab.sh test
+
+# 2. FlexLab V6.3.1：核验 120 份 RGB-D 哈希与 360 条 V6.3 基线逐条一致，并跑 5,000 次配对 Bootstrap
+python tools/paired_l4.py preflight
+python tools/paired_l4.py compare
+
+# 3. G1-Shadow：离线解压 G1-Shadow-Demos.zip 后逐帧恢复状态并校验质检指标
+python replay.py --verify</pre>
+          </details>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <span>MuJoCo-SoftGrasp / FlexLab × G1-Shadow · Unified GitHub-style Offline Report</span>
+  <span>Self-contained single HTML · 10 embedded H.264 MP4 demos + 4 official charts + 100-trial explorer</span>
+</footer>
+
+<div class="lightbox" id="lightbox" onclick="this.classList.remove('open')">
+  <img id="lightboxImg" src="" alt="放大预览">
+</div>
+
+<script>
+const FLEX_CLIPS = [
+  { id: 'flexlab_main', cat: 'flexlab', src: 'media/asset_09.mp4', title: 'FlexLab 2.0 综合演示（89.6s）', sub: '三视角软体抓放 · 双物分拣 · 高边沿托盘', badges: ['FlexLab 2.0', '35/36 自适应闭环', '3 视角合成'], desc: '展示 FlexLab 软体抓放主流程：包含顶视、手部跟随与侧视三视角，覆盖固定 / 恒力 / 自适应三种夹持策略对照、双物颜色分拣与高边沿托盘放置。' },
+  { id: 'ppo_81300000', cat: 'ppo', src: 'media/asset_10.mp4', title: 'BC vs PPO 同种子对照 · 81300000', sub: 'Stage 3 高难度 · PPO 纠偏成功救回', badges: ['Holdout-200', 'Stage 3', 'BC 失败 → PPO 成功'], desc: '同初态同种子对照：BC 基线在高难度扰动下发生滑脱/质检失败，PPO 策略通过自适应手指微调稳住软体并完整入盘。' },
+  { id: 'ppo_81300006', cat: 'ppo', src: 'media/asset_11.mp4', title: 'BC vs PPO 同种子对照 · 81300006', sub: 'Stage 3 高难度 · 抗形变 + 稳定持握', badges: ['Holdout-200', 'Stage 3', 'QC 异常 = 0'], desc: '展示 PPO 在 Stage 3 强外扰下既不捏坏四面体网格（QC 失败 20→0），又保持搬运阶段稳定不滑脱。' },
+  { id: 'ppo_81200007', cat: 'ppo', src: 'media/asset_12.mp4', title: 'BC vs PPO 同种子对照 · 81200007', sub: 'Stage 2 · 接触重建与防滑对比', badges: ['Holdout-200', 'Stage 2', '+36.4 pp'], desc: 'Stage 2 典型增益案例：三棱柱 Stage 2 中 PPO 将成功率从 19/33 提升至 31/33（+36.4 pp，p = 4.9×10⁻⁴）。' },
+  { id: 'ppo_81200003', cat: 'ppo', src: 'media/asset_13.mp4', title: 'BC vs PPO 同种子对照 · 81200003', sub: 'Stage 2 · 稳定抓放轨迹对比', badges: ['Holdout-200', 'Stage 2'], desc: '同种子轨迹并排回放，直观对比 BC 与 PPO 在闭合、提拉及放置阶段的软体形变与稳定性差异。' },
+  { id: 'ppo_58200007', cat: 'ppo', src: 'media/asset_14.mp4', title: 'BC vs PPO 同种子对照 · 58200007', sub: '验证集代表回放', badges: ['FlexLab PPO', '同初态配对'], desc: '验证集代表性回放，展示 PPO 纠偏策略在接触建立后的实时闭合量修正。' },
+  { id: 'ppo_58300005', cat: 'ppo', src: 'media/asset_15.mp4', title: 'BC vs PPO 同种子对照 · 58300005', sub: '高扰动场景回放', badges: ['FlexLab PPO', '高扰动'], desc: '高扰动条件下 BC 与 PPO 的响应对比，直观体现纠偏闭环对软体滑移的抑制效果。' },
+  { id: 'ppo_72300000', cat: 'ppo', src: 'media/asset_16.mp4', title: 'BC vs PPO 同种子对照 · 72300000', sub: '跨种子泛化回放', badges: ['FlexLab PPO', '泛化验证'], desc: '跨种子泛化验证回放，展示策略在未见位姿下的稳定表现。' }
+];
+
+const G1_CLIPS = [
+  { id: 'edit', src: 'media/asset_17.mp4', title: 'G1-Shadow-edit.mp4（5 类软体精选剪辑版 Demo）', sub: '推荐主演示 · 涵盖软方块 / 软长条 / 软圆体 / 软楔块 / 空心软管', badges: ['推荐主 Demo', '5 类软体全覆盖', '88/100 完整通过'], desc: '精选自 100 场随机仿真中通过完整质检的 88 场，每类软体选取综合平稳度、落点精度与局部变形（min_J 0.655~0.810）最优的一条剪辑展示。' },
+  { id: 'full', src: 'media/asset_18.mp4', title: 'G1-Shadow-full.mp4（完整全流程演示版）', sub: '完整走位、停靠、视觉定位、抓取、侧移搬运与入篮复位', badges: ['完整全流程', 'Unitree G1 + Shadow Hand', '中位耗时 33.56s'], desc: '展示 G1 行走接近、停靠对准、视觉估计、5 指灵巧手抓握软体、双足侧移搬运、平稳投入篮框及上身复位（误差 0.0068 rad）的端到端过程。' }
+];
+
+const V631_DATA = {
+  C: { summary: '<strong>组 C（Legacy）</strong>：完整成功 <code>50/120 (41.7%)</code> → <strong class="pos">74/120 (61.7%)</strong>，Δ +20.0 pp；网格异常 55/119 → <strong class="pos">5/119 (4.2%)</strong>，仅网格不通过 31 → 0。', families: [{ name: '圆形 (n=30)', old: 15, neu: 29, delta: '+46.7 pp' }, { name: '三棱柱 (n=30)', old: 5, neu: 9, delta: '+13.3 pp' }, { name: '中空管 (n=30)', old: 4, neu: 9, delta: '+16.7 pp' }, { name: '条形 (n=30)', old: 26, neu: 27, delta: '+3.3 pp' }] },
+  WORK: { summary: '<strong>组 WORK（工作空间规划）</strong>：完整成功 <code>46/120 (38.3%)</code> → <strong class="pos">74/120 (61.7%)</strong>，Δ +23.3 pp；网格异常 66/120 → <strong class="pos">11/120 (9.2%)</strong>，三棱柱跃升至 15/30。', families: [{ name: '圆形 (n=30)', old: 12, neu: 26, delta: '+46.7 pp' }, { name: '三棱柱 (n=30)', old: 4, neu: 15, delta: '+36.7 pp' }, { name: '中空管 (n=30)', old: 5, neu: 8, delta: '+10.0 pp' }, { name: '条形 (n=30)', old: 25, neu: 25, delta: '+0.0 pp' }] },
+  SENSE: { summary: '<strong>组 SENSE（WORK + 触觉反射）</strong>：完整成功 <code>45/120 (37.5%)</code> → <strong class="pos">70/120 (58.3%)</strong>，Δ +20.8 pp；网格异常 66/120 → <strong class="pos">9/120 (7.5%)</strong>，仅网格不通过 26 → 0。', families: [{ name: '圆形 (n=30)', old: 12, neu: 26, delta: '+46.7 pp' }, { name: '三棱柱 (n=30)', old: 4, neu: 12, delta: '+26.7 pp' }, { name: '中空管 (n=30)', old: 4, neu: 7, delta: '+10.0 pp' }, { name: '条形 (n=30)', old: 25, neu: 25, delta: '+0.0 pp' }] }
+};
+
+const G1_SHAPES = [
+  { label: '软方块 (soft_sponge_cube)', n: 20, lift: 20, carry: 20, pass: 20 },
+  { label: '软圆体 (soft_round)', n: 20, lift: 20, carry: 20, pass: 20 },
+  { label: '软长条 (soft_bar)', n: 20, lift: 18, carry: 18, pass: 17 },
+  { label: '空心软管 (soft_hollow_tube)', n: 20, lift: 20, carry: 16, pass: 16 },
+  { label: '软楔块 (soft_wedge)', n: 20, lift: 18, carry: 15, pass: 15 }
+];
+
+const G1_CASES = [{"seed":"1508050","object":"soft_sponge_cube","pass":true,"outcome":"complete","stop":"","mass_g":54,"young_kpa":17.2,"mu":0.89,"vis_mm":1.42,"min_J":0.434,"dur":33.7},{"seed":"1508051","object":"soft_sponge_cube","pass":true,"outcome":"complete","stop":"","mass_g":39.6,"young_kpa":20.4,"mu":1.13,"vis_mm":2.16,"min_J":0.655,"dur":33.5},{"seed":"1508052","object":"soft_sponge_cube","pass":true,"outcome":"complete","stop":"","mass_g":52,"young_kpa":21.6,"mu":1,"vis_mm":1.7,"min_J":0.505,"dur":33.2},{"seed":"1508053","object":"soft_sponge_cube","pass":true,"outcome":"complete","stop":"","mass_g":44.5,"young_kpa":16.5,"mu":1.04,"vis_mm":1.26,"min_J":0.459,"dur":33},{"seed":"1508054","object":"soft_sponge_cube","pass":true,"outcome":"complete","stop":"","mass_g":41.3,"young_kpa":17.6,"mu":1.2,"vis_mm":1.1,"min_J":0.43,"dur":32.6},{"seed":"1508055","object":"soft_sponge_cube","pass":true,"outcome":"complete","stop":"","mass_g":48.6,"young_kpa":21.5,"mu":0.89,"vis_mm":1.14,"min_J":0.43,"dur":33.3},{"seed":"1508056","object":"soft_sponge_cube","pass":true,"outcome":"complete","stop":"","mass_g":55.7,"young_kpa":17.9,"mu":0.67,"vis_mm":1.41,"min_J":0.384,"dur":33},{"seed":"1508057","object":"soft_sponge_cube","pass":true,"outcome":"complete","stop":"","mass_g":51,"young_kpa":18.7,"mu":0.88,"vis_mm":2.03,"min_J":0.414,"dur":32.7},{"seed":"1508058","object":"soft_sponge_cube","pass":true,"outcome":"complete","stop":"","mass_g":51.8,"young_kpa":16,"mu":0.63,"vis_mm":2.51,"min_J":0.409,"dur":33.5},{"seed":"1508059","object":"soft_sponge_cube","pass":true,"outcome":"complete","stop":"","mass_g":46.9,"young_kpa":21.5,"mu":1.13,"vis_mm":1.57,"min_J":0.465,"dur":34.1},{"seed":"1508060","object":"soft_bar","pass":true,"outcome":"complete","stop":"","mass_g":44.9,"young_kpa":20.6,"mu":1.06,"vis_mm":1.16,"min_J":0.301,"dur":32.9},{"seed":"1508061","object":"soft_bar","pass":true,"outcome":"complete","stop":"","mass_g":62.1,"young_kpa":18.1,"mu":0.82,"vis_mm":1.64,"min_J":0.366,"dur":33.5},{"seed":"1508062","object":"soft_bar","pass":true,"outcome":"complete","stop":"","mass_g":38.8,"young_kpa":15.7,"mu":0.7,"vis_mm":1.37,"min_J":0.605,"dur":33.4},{"seed":"1508063","object":"soft_bar","pass":true,"outcome":"complete","stop":"","mass_g":52.1,"young_kpa":20.2,"mu":0.58,"vis_mm":1.29,"min_J":0.335,"dur":33.7},{"seed":"1508064","object":"soft_bar","pass":true,"outcome":"complete","stop":"","mass_g":43.4,"young_kpa":12.1,"mu":0.93,"vis_mm":1.16,"min_J":0.198,"dur":34},{"seed":"1508065","object":"soft_bar","pass":false,"outcome":"placement","stop":"","mass_g":61.6,"young_kpa":24.7,"mu":1.04,"vis_mm":0.61,"min_J":0.362,"dur":33.5},{"seed":"1508066","object":"soft_bar","pass":true,"outcome":"complete","stop":"","mass_g":65,"young_kpa":23.7,"mu":0.51,"vis_mm":1,"min_J":0.391,"dur":34},{"seed":"1508067","object":"soft_bar","pass":true,"outcome":"complete","stop":"","mass_g":56.1,"young_kpa":12.1,"mu":0.74,"vis_mm":1.03,"min_J":0.262,"dur":34},{"seed":"1508068","object":"soft_bar","pass":true,"outcome":"complete","stop":"","mass_g":38.2,"young_kpa":16.5,"mu":0.55,"vis_mm":1.54,"min_J":0.34,"dur":33.8},{"seed":"1508069","object":"soft_bar","pass":true,"outcome":"complete","stop":"","mass_g":64.2,"young_kpa":12.3,"mu":0.97,"vis_mm":1.2,"min_J":0.354,"dur":32.8},{"seed":"1508070","object":"soft_round","pass":true,"outcome":"complete","stop":"","mass_g":50.2,"young_kpa":22,"mu":0.55,"vis_mm":1.02,"min_J":0.415,"dur":32.8},{"seed":"1508071","object":"soft_round","pass":true,"outcome":"complete","stop":"","mass_g":48.2,"young_kpa":23,"mu":0.71,"vis_mm":1.07,"min_J":0.492,"dur":34.1},{"seed":"1508072","object":"soft_round","pass":true,"outcome":"complete","stop":"","mass_g":44.1,"young_kpa":23.2,"mu":0.54,"vis_mm":1.23,"min_J":0.449,"dur":33.5},{"seed":"1508073","object":"soft_round","pass":true,"outcome":"complete","stop":"","mass_g":46.9,"young_kpa":30.6,"mu":0.52,"vis_mm":1.03,"min_J":0.676,"dur":34},{"seed":"1508074","object":"soft_round","pass":true,"outcome":"complete","stop":"","mass_g":39.7,"young_kpa":27.1,"mu":0.58,"vis_mm":1.3,"min_J":0.511,"dur":33.4},{"seed":"1508075","object":"soft_round","pass":true,"outcome":"complete","stop":"","mass_g":49.3,"young_kpa":23.3,"mu":0.63,"vis_mm":1.33,"min_J":0.409,"dur":33.3},{"seed":"1508076","object":"soft_round","pass":true,"outcome":"complete","stop":"","mass_g":56.3,"young_kpa":30.3,"mu":0.62,"vis_mm":1.31,"min_J":0.516,"dur":33.3},{"seed":"1508077","object":"soft_round","pass":true,"outcome":"complete","stop":"","mass_g":54.9,"young_kpa":25.8,"mu":0.52,"vis_mm":2.01,"min_J":0.451,"dur":33.8},{"seed":"1508078","object":"soft_round","pass":true,"outcome":"complete","stop":"","mass_g":42.4,"young_kpa":28,"mu":0.73,"vis_mm":1.58,"min_J":0.661,"dur":33.6},{"seed":"1508079","object":"soft_round","pass":true,"outcome":"complete","stop":"","mass_g":64.1,"young_kpa":25.6,"mu":0.6,"vis_mm":1.57,"min_J":0.41,"dur":33.4},{"seed":"1508080","object":"soft_wedge","pass":false,"outcome":"no_lift","stop":"tactile_contact_lost","mass_g":47.3,"young_kpa":25.8,"mu":1.03,"vis_mm":9.48,"min_J":0.997,"dur":12.9},{"seed":"1508081","object":"soft_wedge","pass":true,"outcome":"complete","stop":"","mass_g":49,"young_kpa":26.7,"mu":0.92,"vis_mm":9.55,"min_J":0.702,"dur":38.8},{"seed":"1508082","object":"soft_wedge","pass":false,"outcome":"no_lift","stop":"tactile_contact_lost","mass_g":64.3,"young_kpa":17.2,"mu":0.52,"vis_mm":44.79,"min_J":0.359,"dur":13.3},{"seed":"1508083","object":"soft_wedge","pass":true,"outcome":"complete","stop":"","mass_g":54.1,"young_kpa":21,"mu":0.72,"vis_mm":9.61,"min_J":0.365,"dur":33},{"seed":"1508084","object":"soft_wedge","pass":true,"outcome":"complete","stop":"","mass_g":43.4,"young_kpa":27.9,"mu":0.67,"vis_mm":9.69,"min_J":0.478,"dur":33.1},{"seed":"1508085","object":"soft_wedge","pass":true,"outcome":"complete","stop":"","mass_g":61.1,"young_kpa":23.6,"mu":0.52,"vis_mm":9.62,"min_J":0.388,"dur":33.9},{"seed":"1508086","object":"soft_wedge","pass":true,"outcome":"complete","stop":"","mass_g":45.9,"young_kpa":17.4,"mu":1.12,"vis_mm":9.81,"min_J":0.54,"dur":33.7},{"seed":"1508087","object":"soft_wedge","pass":true,"outcome":"complete","stop":"","mass_g":58,"young_kpa":21.8,"mu":0.85,"vis_mm":9.46,"min_J":0.444,"dur":34.4},{"seed":"1508088","object":"soft_wedge","pass":true,"outcome":"complete","stop":"","mass_g":60.8,"young_kpa":18.6,"mu":1.02,"vis_mm":9.45,"min_J":0.409,"dur":33.7},{"seed":"1508089","object":"soft_wedge","pass":false,"outcome":"lost_before_delivery","stop":"tactile_contact_lost","mass_g":61.5,"young_kpa":26.8,"mu":1,"vis_mm":33.8,"min_J":0.65,"dur":16.6},{"seed":"1508090","object":"soft_hollow_tube","pass":false,"outcome":"IK_clearance","stop":"palm_target_unreachable","mass_g":60.3,"young_kpa":52.6,"mu":0.81,"vis_mm":1.3,"min_J":0.86,"dur":14.4},{"seed":"1508091","object":"soft_hollow_tube","pass":true,"outcome":"complete","stop":"","mass_g":50.8,"young_kpa":59.4,"mu":1.09,"vis_mm":1.46,"min_J":0.813,"dur":33.9},{"seed":"1508092","object":"soft_hollow_tube","pass":false,"outcome":"IK_clearance","stop":"palm_target_unreachable","mass_g":45,"young_kpa":42.6,"mu":0.9,"vis_mm":1.45,"min_J":0.667,"dur":24.5},{"seed":"1508093","object":"soft_hollow_tube","pass":true,"outcome":"complete","stop":"","mass_g":43.7,"young_kpa":54.4,"mu":0.68,"vis_mm":1.32,"min_J":0.8,"dur":32.9},{"seed":"1508094","object":"soft_hollow_tube","pass":true,"outcome":"complete","stop":"","mass_g":43.5,"young_kpa":41.9,"mu":1.06,"vis_mm":0.97,"min_J":0.669,"dur":33.3},{"seed":"1508095","object":"soft_hollow_tube","pass":true,"outcome":"complete","stop":"","mass_g":47,"young_kpa":57.4,"mu":1.18,"vis_mm":1.45,"min_J":0.897,"dur":36},{"seed":"1508096","object":"soft_hollow_tube","pass":true,"outcome":"complete","stop":"","mass_g":54,"young_kpa":59.2,"mu":0.76,"vis_mm":1.61,"min_J":0.81,"dur":34},{"seed":"1508097","object":"soft_hollow_tube","pass":true,"outcome":"complete","stop":"","mass_g":55.7,"young_kpa":36,"mu":1.09,"vis_mm":1.43,"min_J":0.733,"dur":34},{"seed":"1508098","object":"soft_hollow_tube","pass":true,"outcome":"complete","stop":"","mass_g":55.7,"young_kpa":59.8,"mu":0.66,"vis_mm":1.28,"min_J":0.746,"dur":33.1},{"seed":"1508099","object":"soft_hollow_tube","pass":true,"outcome":"complete","stop":"","mass_g":45.5,"young_kpa":50.1,"mu":0.64,"vis_mm":1.33,"min_J":0.793,"dur":33.7},{"seed":"1649050","object":"soft_sponge_cube","pass":true,"outcome":"complete","stop":"","mass_g":54.5,"young_kpa":17.8,"mu":0.61,"vis_mm":1.95,"min_J":0.424,"dur":33.8},{"seed":"1649051","object":"soft_sponge_cube","pass":true,"outcome":"complete","stop":"","mass_g":42.6,"young_kpa":17.9,"mu":0.95,"vis_mm":2.78,"min_J":0.417,"dur":33.5},{"seed":"1649052","object":"soft_sponge_cube","pass":true,"outcome":"complete","stop":"","mass_g":38.5,"young_kpa":16.1,"mu":1.05,"vis_mm":2.08,"min_J":0.461,"dur":33.3},{"seed":"1649053","object":"soft_sponge_cube","pass":true,"outcome":"complete","stop":"","mass_g":59.8,"young_kpa":20.4,"mu":0.95,"vis_mm":2.22,"min_J":0.458,"dur":33.6},{"seed":"1649054","object":"soft_sponge_cube","pass":true,"outcome":"complete","stop":"","mass_g":53.9,"young_kpa":18.5,"mu":0.71,"vis_mm":1.82,"min_J":0.383,"dur":34.5},{"seed":"1649055","object":"soft_sponge_cube","pass":true,"outcome":"complete","stop":"","mass_g":39.7,"young_kpa":19.8,"mu":0.67,"vis_mm":1.85,"min_J":0.477,"dur":33.2},{"seed":"1649056","object":"soft_sponge_cube","pass":true,"outcome":"complete","stop":"","mass_g":53.4,"young_kpa":19.7,"mu":0.58,"vis_mm":1.91,"min_J":0.477,"dur":32.9},{"seed":"1649057","object":"soft_sponge_cube","pass":true,"outcome":"complete","stop":"","mass_g":39,"young_kpa":20,"mu":0.94,"vis_mm":2.47,"min_J":0.638,"dur":33.3},{"seed":"1649058","object":"soft_sponge_cube","pass":true,"outcome":"complete","stop":"","mass_g":45.7,"young_kpa":16.3,"mu":0.9,"vis_mm":0.74,"min_J":0.479,"dur":33.8},{"seed":"1649059","object":"soft_sponge_cube","pass":true,"outcome":"complete","stop":"","mass_g":56.8,"young_kpa":15.7,"mu":1.08,"vis_mm":1.37,"min_J":0.328,"dur":34.1},{"seed":"1649060","object":"soft_bar","pass":true,"outcome":"complete","stop":"","mass_g":51.2,"young_kpa":24.1,"mu":0.55,"vis_mm":1.24,"min_J":0.42,"dur":32.7},{"seed":"1649061","object":"soft_bar","pass":true,"outcome":"complete","stop":"","mass_g":50.5,"young_kpa":22.8,"mu":0.79,"vis_mm":0.81,"min_J":0.779,"dur":34.3},{"seed":"1649062","object":"soft_bar","pass":true,"outcome":"complete","stop":"","mass_g":57.9,"young_kpa":21.5,"mu":0.87,"vis_mm":1.51,"min_J":0.441,"dur":33.9},{"seed":"1649063","object":"soft_bar","pass":true,"outcome":"complete","stop":"","mass_g":41.4,"young_kpa":17.2,"mu":1.04,"vis_mm":1.32,"min_J":0.404,"dur":33.6},{"seed":"1649064","object":"soft_bar","pass":false,"outcome":"no_lift","stop":"tactile_contact_lost","mass_g":54.6,"young_kpa":23.7,"mu":1.05,"vis_mm":2,"min_J":0.996,"dur":12.9},{"seed":"1649065","object":"soft_bar","pass":true,"outcome":"complete","stop":"","mass_g":46.7,"young_kpa":14.3,"mu":0.8,"vis_mm":1.12,"min_J":0.255,"dur":33.9},{"seed":"1649066","object":"soft_bar","pass":true,"outcome":"complete","stop":"","mass_g":59.7,"young_kpa":24.8,"mu":0.5,"vis_mm":0.92,"min_J":0.733,"dur":34.2},{"seed":"1649067","object":"soft_bar","pass":false,"outcome":"no_lift","stop":"tactile_contact_lost","mass_g":47.1,"young_kpa":21.6,"mu":0.68,"vis_mm":0.97,"min_J":0.996,"dur":12.9},{"seed":"1649068","object":"soft_bar","pass":true,"outcome":"complete","stop":"","mass_g":44.2,"young_kpa":19.4,"mu":1.06,"vis_mm":1.51,"min_J":0.45,"dur":33.4},{"seed":"1649069","object":"soft_bar","pass":true,"outcome":"complete","stop":"","mass_g":46,"young_kpa":13.7,"mu":1.12,"vis_mm":1.51,"min_J":0.349,"dur":33.7},{"seed":"1649070","object":"soft_round","pass":true,"outcome":"complete","stop":"","mass_g":61.1,"young_kpa":27.4,"mu":0.62,"vis_mm":1.23,"min_J":0.453,"dur":33.4},{"seed":"1649071","object":"soft_round","pass":true,"outcome":"complete","stop":"","mass_g":54.8,"young_kpa":32,"mu":0.62,"vis_mm":1.13,"min_J":0.686,"dur":33.6},{"seed":"1649072","object":"soft_round","pass":true,"outcome":"complete","stop":"","mass_g":42.7,"young_kpa":31.4,"mu":0.7,"vis_mm":1.5,"min_J":0.656,"dur":33.1},{"seed":"1649073","object":"soft_round","pass":true,"outcome":"complete","stop":"","mass_g":51,"young_kpa":32.5,"mu":0.7,"vis_mm":1.45,"min_J":0.605,"dur":33.2},{"seed":"1649074","object":"soft_round","pass":true,"outcome":"complete","stop":"","mass_g":50,"young_kpa":27.8,"mu":0.61,"vis_mm":1.48,"min_J":0.453,"dur":33.6},{"seed":"1649075","object":"soft_round","pass":true,"outcome":"complete","stop":"","mass_g":55.4,"young_kpa":26.2,"mu":0.63,"vis_mm":1.45,"min_J":0.299,"dur":33.4},{"seed":"1649076","object":"soft_round","pass":true,"outcome":"complete","stop":"","mass_g":48.2,"young_kpa":30.2,"mu":0.64,"vis_mm":0.95,"min_J":0.561,"dur":34.1},{"seed":"1649077","object":"soft_round","pass":true,"outcome":"complete","stop":"","mass_g":47.5,"young_kpa":30.1,"mu":0.64,"vis_mm":0.77,"min_J":0.563,"dur":33.6},{"seed":"1649078","object":"soft_round","pass":true,"outcome":"complete","stop":"","mass_g":63.5,"young_kpa":32.5,"mu":0.65,"vis_mm":1.65,"min_J":0.354,"dur":33.3},{"seed":"1649079","object":"soft_round","pass":true,"outcome":"complete","stop":"","mass_g":49,"young_kpa":23.1,"mu":0.54,"vis_mm":1.39,"min_J":0.427,"dur":34},{"seed":"1649080","object":"soft_wedge","pass":true,"outcome":"complete","stop":"","mass_g":42.6,"young_kpa":16.6,"mu":0.59,"vis_mm":9.69,"min_J":0.336,"dur":33.4},{"seed":"1649081","object":"soft_wedge","pass":true,"outcome":"complete","stop":"","mass_g":60.5,"young_kpa":20.3,"mu":1.04,"vis_mm":9.56,"min_J":0.441,"dur":33.7},{"seed":"1649082","object":"soft_wedge","pass":false,"outcome":"lost_before_delivery","stop":"tactile_contact_lost","mass_g":47.2,"young_kpa":19.7,"mu":0.95,"vis_mm":32.75,"min_J":0.816,"dur":16.7},{"seed":"1649083","object":"soft_wedge","pass":true,"outcome":"complete","stop":"","mass_g":53.2,"young_kpa":16.2,"mu":1.14,"vis_mm":9.47,"min_J":0.4,"dur":33.3},{"seed":"1649084","object":"soft_wedge","pass":true,"outcome":"complete","stop":"","mass_g":39.4,"young_kpa":27.2,"mu":0.92,"vis_mm":9.76,"min_J":0.803,"dur":33.3},{"seed":"1649085","object":"soft_wedge","pass":true,"outcome":"complete","stop":"","mass_g":38.3,"young_kpa":26.6,"mu":0.73,"vis_mm":9.6,"min_J":0.608,"dur":33.4},{"seed":"1649086","object":"soft_wedge","pass":true,"outcome":"complete","stop":"","mass_g":45.1,"young_kpa":20.1,"mu":1.11,"vis_mm":9.5,"min_J":0.415,"dur":34.5},{"seed":"1649087","object":"soft_wedge","pass":true,"outcome":"complete","stop":"","mass_g":62.4,"young_kpa":27.6,"mu":0.89,"vis_mm":10.01,"min_J":0.391,"dur":33.9},{"seed":"1649088","object":"soft_wedge","pass":false,"outcome":"lost_before_delivery","stop":"tactile_contact_lost","mass_g":54.9,"young_kpa":16,"mu":1.01,"vis_mm":32.77,"min_J":0.788,"dur":15.3},{"seed":"1649089","object":"soft_wedge","pass":true,"outcome":"complete","stop":"","mass_g":47,"young_kpa":19.5,"mu":0.67,"vis_mm":9.58,"min_J":0.394,"dur":33.3},{"seed":"1649090","object":"soft_hollow_tube","pass":true,"outcome":"complete","stop":"","mass_g":44.6,"young_kpa":44.7,"mu":0.71,"vis_mm":1.13,"min_J":0.686,"dur":33.3},{"seed":"1649091","object":"soft_hollow_tube","pass":false,"outcome":"lost_before_delivery","stop":"","mass_g":51.3,"young_kpa":42.9,"mu":0.87,"vis_mm":1.88,"min_J":0.575,"dur":34.1},{"seed":"1649092","object":"soft_hollow_tube","pass":true,"outcome":"complete","stop":"","mass_g":64.6,"young_kpa":52.4,"mu":0.5,"vis_mm":0.84,"min_J":0.797,"dur":33.6},{"seed":"1649093","object":"soft_hollow_tube","pass":false,"outcome":"IK_clearance","stop":"palm_target_unreachable","mass_g":53.2,"young_kpa":38.3,"mu":0.82,"vis_mm":1.54,"min_J":0.74,"dur":23.5},{"seed":"1649094","object":"soft_hollow_tube","pass":true,"outcome":"complete","stop":"","mass_g":45.6,"young_kpa":50.7,"mu":0.93,"vis_mm":1.62,"min_J":0.738,"dur":33.3},{"seed":"1649095","object":"soft_hollow_tube","pass":true,"outcome":"complete","stop":"","mass_g":59.1,"young_kpa":55,"mu":0.69,"vis_mm":1.53,"min_J":0.826,"dur":33.9},{"seed":"1649096","object":"soft_hollow_tube","pass":true,"outcome":"complete","stop":"","mass_g":46.8,"young_kpa":59.9,"mu":1.05,"vis_mm":1.06,"min_J":0.839,"dur":32.8},{"seed":"1649097","object":"soft_hollow_tube","pass":true,"outcome":"complete","stop":"","mass_g":45,"young_kpa":38.7,"mu":0.58,"vis_mm":1.11,"min_J":0.658,"dur":34.3},{"seed":"1649098","object":"soft_hollow_tube","pass":true,"outcome":"complete","stop":"","mass_g":52.3,"young_kpa":45,"mu":0.79,"vis_mm":1.31,"min_J":0.758,"dur":34.1},{"seed":"1649099","object":"soft_hollow_tube","pass":true,"outcome":"complete","stop":"","mass_g":63.2,"young_kpa":58.8,"mu":1.12,"vis_mm":1.16,"min_J":0.72,"dur":32.8}];
+
+let flexFilter = 'all', flexClipId = FLEX_CLIPS[0].id;
+let g1ClipId = G1_CLIPS[0].id, g1ShapeF = 'all', g1PassF = 'all';
+let g1Initialized = false;
+
+function switchView(which) {
+  document.getElementById('flexVideo').pause();
+  document.getElementById('g1Video').pause();
+  document.getElementById('view-flex').classList.toggle('active', which === 'flex');
+  document.getElementById('view-g1').classList.toggle('active', which === 'g1');
+  document.getElementById('view-data').classList.toggle('active', which === 'data');
+  document.getElementById('tab-flex').classList.toggle('current', which === 'flex');
+  document.getElementById('tab-g1').classList.toggle('current', which === 'g1');
+  document.getElementById('tab-data').classList.toggle('current', which === 'data');
+  document.getElementById('anchors-flex').style.display = which === 'flex' ? 'flex' : 'none';
+  document.getElementById('anchors-g1').style.display = which === 'g1' ? 'flex' : 'none';
+  document.getElementById('anchors-data').style.display = which === 'data' ? 'flex' : 'none';
+  if (which === 'g1' && !g1Initialized) {
+    g1Initialized = true;
+    selectG1Clip('edit');
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function renderFlexPlaylist() {
+  const list = document.getElementById('flexClipList');
+  list.innerHTML = '';
+  FLEX_CLIPS.filter(c => flexFilter === 'all' || c.cat === flexFilter).forEach(c => {
+    const b = document.createElement('button');
+    b.className = 'clip-row' + (c.id === flexClipId ? ' active' : '');
+    b.onclick = () => selectFlexClip(c.id);
+    b.innerHTML = `<div class="t">${c.title}</div><div class="s">${c.sub}</div>`;
+    list.appendChild(b);
+  });
+}
+function selectFlexClip(id) {
+  const c = FLEX_CLIPS.find(x => x.id === id); if (!c) return;
+  flexClipId = id;
+  const v = document.getElementById('flexVideo'), sp = v.playbackRate || 1.0;
+  v.pause(); v.src = c.src; v.load(); v.playbackRate = sp; v.play().catch(() => {});
+  document.getElementById('flexTitle').textContent = c.title;
+  document.getElementById('flexMeta').innerHTML = `<div>${c.badges.map((b,i)=>`<span class="pill ${i===0?'pill-blue':i===1?'pill-green':'pill-purple'}">${b}</span>`).join('')}</div><div style="margin-top:4px;">${c.desc}</div>`;
+  renderFlexPlaylist();
+}
+function filterFlexClips(cat, el) {
+  flexFilter = cat;
+  el.parentElement.querySelectorAll('.gh-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active'); renderFlexPlaylist();
+}
+function setFlexSpeed(r, el) {
+  document.getElementById('flexVideo').playbackRate = r;
+  el.parentElement.querySelectorAll('.gh-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function renderV631(group, el) {
+  if (el) { el.parentElement.querySelectorAll('.gh-btn').forEach(b => b.classList.remove('active')); el.classList.add('active'); }
+  const d = V631_DATA[group];
+  document.getElementById('v631SummaryBox').innerHTML = d.summary;
+  document.getElementById('v631Bars').innerHTML = d.families.map(f => {
+    const pOld = (f.old/30*100).toFixed(1), pNew = (f.neu/30*100).toFixed(1);
+    return `<div class="bar-item"><div class="bar-meta"><strong>${f.name}</strong><span>V6.3: ${f.old}/30 (${pOld}%) → <strong class="pos">V6.3.1: ${f.neu}/30 (${pNew}%)</strong> · ${f.delta}</span></div><div class="track"><div class="fill-old" style="width:${pOld}%"></div></div><div class="track"><div class="fill-new" style="width:${pNew}%"></div></div></div>`;
+  }).join('');
+}
+
+function renderG1Playlist() {
+  const list = document.getElementById('g1ClipList'); list.innerHTML = '';
+  G1_CLIPS.forEach(c => {
+    const b = document.createElement('button');
+    b.className = 'clip-row' + (c.id === g1ClipId ? ' active' : '');
+    b.onclick = () => selectG1Clip(c.id);
+    b.innerHTML = `<div class="t">${c.title}</div><div class="s">${c.sub}</div>`;
+    list.appendChild(b);
+  });
+}
+function selectG1Clip(id) {
+  const c = G1_CLIPS.find(x => x.id === id); if (!c) return;
+  g1ClipId = id;
+  const v = document.getElementById('g1Video'), sp = v.playbackRate || 1.0;
+  v.pause(); v.src = c.src; v.load(); v.playbackRate = sp; v.play().catch(() => {});
+  document.getElementById('g1Title').textContent = c.title;
+  document.getElementById('g1Meta').innerHTML = `<div>${c.badges.map((b,i)=>`<span class="pill ${i===0?'pill-green':i===1?'pill-blue':'pill-purple'}">${b}</span>`).join('')}</div><div style="margin-top:4px;">${c.desc}</div>`;
+  renderG1Playlist();
+}
+function setG1Speed(r, el) {
+  document.getElementById('g1Video').playbackRate = r;
+  el.parentElement.querySelectorAll('.gh-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+}
+function renderG1Bars() {
+  document.getElementById('g1ShapeBars').innerHTML = G1_SHAPES.map(s => {
+    const pPass = (s.pass/s.n*100).toFixed(0), pLift = (s.lift/s.n*100).toFixed(0);
+    return `<div class="bar-item"><div class="bar-meta"><strong>${s.label}</strong><span>Lift: ${s.lift}/${s.n} (${pLift}%) · Carry: ${s.carry}/${s.n} · <strong class="pos">Passed: ${s.pass}/${s.n} (${pPass}%)</strong></span></div><div class="track"><div class="fill-new" style="width:${pPass}%"></div></div></div>`;
+  }).join('');
+}
+function renderG1Cases() {
+  const rows = G1_CASES.filter(r => (g1ShapeF === 'all' || r.object === g1ShapeF) && (g1PassF === 'all' || (g1PassF === 'pass' ? r.pass : !r.pass)));
+  document.getElementById('g1ExplorerCount').textContent = `显示 ${rows.length} / ${G1_CASES.length} 条`;
+  document.getElementById('g1CasesTbody').innerHTML = rows.map(r => `<tr><td><code>${r.seed}</code></td><td>${r.object}</td><td><span class="pill ${r.pass?'pill-green':'pill-red'}" style="margin:0;">${r.pass?'PASS':'FAIL'}</span></td><td><code>${r.outcome||r.stop||'-'}</code></td><td>${r.mass_g}</td><td>${r.young_kpa}</td><td>${r.mu}</td><td>${r.vis_mm}</td><td>${r.min_J}</td><td>${r.dur}</td></tr>`).join('');
+}
+function setG1Shape(val, el) {
+  g1ShapeF = val;
+  el.parentElement.querySelectorAll('.gh-btn').forEach(b => { if ((b.getAttribute('onclick')||'').startsWith('setG1Shape')) b.classList.remove('active'); });
+  el.classList.add('active'); renderG1Cases();
+
+const PIPE_STAGES = [
+  {
+    title: 'STAGE 01 · 程序化资产生成与域随机化',
+    inputs: '基础几何模板、材料分布范围（质量 38~65 g、杨氏模量 13~60 kPa、摩擦 μ）、随机种子池',
+    outputs: '36 个 FEM 四面体模型（FlexLab） / 独立可移植 scene.xml & g1.xml（G1-Shadow）+ materials.csv',
+    guard: '严格按种子锁定几何与初始位姿，支持跨控制组同初态配对；已完成的种子续跑时自动跳过不覆写。'
+  },
+  {
+    title: 'STAGE 02 · 多速率无渲染批量仿真采集',
+    inputs: '场景 XML + C 扩展 bulk.so（抗体积塌陷）+ 控制器（触觉闭环 / PPO / 独立 MjData 前瞻 MPC）',
+    outputs: 'perception.npz（带噪初始 RGB-D）、trajectory.npz（qpos/qvel/tactile/min_J）、controls.csv、events.jsonl',
+    guard: '策略感知帧与后渲染三视角视频严格隔离；ctrl[k] 与对应控制区间初态严格对齐，避免模仿学习错帧。'
+  },
+  {
+    title: 'STAGE 03 · 全链路 SHA-256 哈希校验与物理自动 QC',
+    inputs: '原始 RGB-D 输入、轨迹数组、接触力与四面体顶点坐标',
+    outputs: 'RECORDS.sha256、frozen.sha256、每回合 result.json（含 min_J / flipped / penetration / reset_rad）',
+    guard: '强制拦截 min_J ≤ 0.10、单元翻转、12 mm 环境穿透、碰盘与求解器告警，物理失真绝不混入成功集。'
+  },
+  {
+    title: 'STAGE 04 · 四桶分流与多模态格式交付',
+    inputs: '全部已审计回合的 result.json 与原始轨迹',
+    outputs: 'candidate / task_failure / quarantine / planning 四桶 CSV + HDF5（RGB/深度/外参）+ 三视角 MP4',
+    guard: '完整保留失败与隔离样本供根因分析；同时提醒含同种子多控制器的候选集须按种子分组切分 train/test。'
+  },
+  {
+    title: 'STAGE 05 · 确定性重放验证与配对统计审计',
+    inputs: '冻结的 deliverable_bundle、replay.py、paired_l4.py',
+    outputs: '905009 重复试验一致性报告、5,000 次种子聚类 Bootstrap 95% CI、单文件离线 HTML 汇报',
+    guard: 'replay.py --verify 逐帧恢复状态验证与冻结结果一致；所有统计推断仅基于同种子配对，不跨批次硬比。'
+  }
+];
+
+function selectStage(idx, el) {
+  if (el) {
+    document.querySelectorAll('#flowSteps .flow-step').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+  }
+  const s = PIPE_STAGES[idx];
+  document.getElementById('flowDetail').innerHTML =
+    `<div style="font-weight:700; font-size:14.5px; margin-bottom:8px; color:var(--accent);">${s.title}</div>` +
+    `<div style="margin-bottom:5px;"><strong>输入：</strong>${s.inputs}</div>` +
+    `<div style="margin-bottom:5px;"><strong>产出：</strong><code>${s.outputs}</code></div>` +
+    `<div><strong>工程防错护栏：</strong>${s.guard}</div>`;
+}
+
+const SCHEMAS = {
+  flex: [
+    ['perception.npz', '初始帧', '带噪 RGB + 毫米深度图（策略真实输入，与后渲染隔离）'],
+    ['qpos / qvel', '50 Hz', '7 轴 Panda 机械臂 + 16 轴 Allegro 手指 + 软体四面体顶点位移/速度'],
+    ['tactile', '100 Hz', '212 个虚拟触点，末轴为 [法向力, 局部剪切1, 局部剪切2]（单位 N）'],
+    ['feedback', '50 Hz', '控制时刻、总载荷、指间距、估计刚度（N/mm，-1 未估计）、目标载荷、闭合修正'],
+    ['ctrl[k]', '50 Hz', '作用于以 time[k] 结束的控制区间；模仿学习与区间初态配对'],
+    ['episode.h5 / MP4', '25 Hz', 'HDF5 存 RGB/深度/跟随相机位姿/控制索引；MP4 合成顶视/手部跟随/侧视三视角']
+  ],
+  g1: [
+    ['trajectory.npz · time', '50 Hz (0.02s)', '仿真时间戳序列（秒）'],
+    ['qpos / qvel', '50 Hz', '全场景广义坐标与速度（含浮动底座 G1 + Shadow Hand + 软体自由度，地址见 columns.json）'],
+    ['ctrl / controls.csv', '50 Hz', '49 维执行器目标：前 29 维 G1 全身力矩 + 后 20 维 Shadow Hand 位置/肌腱目标'],
+    ['object_xyz / palm_xyz', '50 Hz', '世界坐标系下软体顶点平均位置与手掌位置（单位 m）'],
+    ['feet / phase / min_J', '50 Hz', '双足接触状态、任务阶段标签、累计最小四面体局部体积比'],
+    ['events.jsonl / result.json', '事件级 / 回合级', '阶段切换时间戳与完整 QC 验收结果（视觉误差/复位误差/重叠量/通过标志）']
+  ]
+};
+
+function renderSchema(which, el) {
+  if (el) {
+    el.parentElement.querySelectorAll('.gh-btn').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+  }
+  const rows = SCHEMAS[which].map(r => `<tr><td><code>${r[0]}</code></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+  document.getElementById('schemaTableWrap').innerHTML = `<table><thead><tr><th>字段 / 文件</th><th>频率 / 粒度</th><th>工程含义与用途</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+selectStage(0);
+renderSchema('flex');
+}
+function setG1Pass(val, el) {
+  g1PassF = val;
+  el.parentElement.querySelectorAll('.gh-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active'); renderG1Cases();
+
+const PIPE_STAGES = [
+  {
+    title: 'STAGE 01 · 程序化资产生成与域随机化',
+    inputs: '基础几何模板、材料分布范围（质量 38~65 g、杨氏模量 13~60 kPa、摩擦 μ）、随机种子池',
+    outputs: '36 个 FEM 四面体模型（FlexLab） / 独立可移植 scene.xml & g1.xml（G1-Shadow）+ materials.csv',
+    guard: '严格按种子锁定几何与初始位姿，支持跨控制组同初态配对；已完成的种子续跑时自动跳过不覆写。'
+  },
+  {
+    title: 'STAGE 02 · 多速率无渲染批量仿真采集',
+    inputs: '场景 XML + C 扩展 bulk.so（抗体积塌陷）+ 控制器（触觉闭环 / PPO / 独立 MjData 前瞻 MPC）',
+    outputs: 'perception.npz（带噪初始 RGB-D）、trajectory.npz（qpos/qvel/tactile/min_J）、controls.csv、events.jsonl',
+    guard: '策略感知帧与后渲染三视角视频严格隔离；ctrl[k] 与对应控制区间初态严格对齐，避免模仿学习错帧。'
+  },
+  {
+    title: 'STAGE 03 · 全链路 SHA-256 哈希校验与物理自动 QC',
+    inputs: '原始 RGB-D 输入、轨迹数组、接触力与四面体顶点坐标',
+    outputs: 'RECORDS.sha256、frozen.sha256、每回合 result.json（含 min_J / flipped / penetration / reset_rad）',
+    guard: '强制拦截 min_J ≤ 0.10、单元翻转、12 mm 环境穿透、碰盘与求解器告警，物理失真绝不混入成功集。'
+  },
+  {
+    title: 'STAGE 04 · 四桶分流与多模态格式交付',
+    inputs: '全部已审计回合的 result.json 与原始轨迹',
+    outputs: 'candidate / task_failure / quarantine / planning 四桶 CSV + HDF5（RGB/深度/外参）+ 三视角 MP4',
+    guard: '完整保留失败与隔离样本供根因分析；同时提醒含同种子多控制器的候选集须按种子分组切分 train/test。'
+  },
+  {
+    title: 'STAGE 05 · 确定性重放验证与配对统计审计',
+    inputs: '冻结的 deliverable_bundle、replay.py、paired_l4.py',
+    outputs: '905009 重复试验一致性报告、5,000 次种子聚类 Bootstrap 95% CI、单文件离线 HTML 汇报',
+    guard: 'replay.py --verify 逐帧恢复状态验证与冻结结果一致；所有统计推断仅基于同种子配对，不跨批次硬比。'
+  }
+];
+
+function selectStage(idx, el) {
+  if (el) {
+    document.querySelectorAll('#flowSteps .flow-step').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+  }
+  const s = PIPE_STAGES[idx];
+  document.getElementById('flowDetail').innerHTML =
+    `<div style="font-weight:700; font-size:14.5px; margin-bottom:8px; color:var(--accent);">${s.title}</div>` +
+    `<div style="margin-bottom:5px;"><strong>输入：</strong>${s.inputs}</div>` +
+    `<div style="margin-bottom:5px;"><strong>产出：</strong><code>${s.outputs}</code></div>` +
+    `<div><strong>工程防错护栏：</strong>${s.guard}</div>`;
+}
+
+const SCHEMAS = {
+  flex: [
+    ['perception.npz', '初始帧', '带噪 RGB + 毫米深度图（策略真实输入，与后渲染隔离）'],
+    ['qpos / qvel', '50 Hz', '7 轴 Panda 机械臂 + 16 轴 Allegro 手指 + 软体四面体顶点位移/速度'],
+    ['tactile', '100 Hz', '212 个虚拟触点，末轴为 [法向力, 局部剪切1, 局部剪切2]（单位 N）'],
+    ['feedback', '50 Hz', '控制时刻、总载荷、指间距、估计刚度（N/mm，-1 未估计）、目标载荷、闭合修正'],
+    ['ctrl[k]', '50 Hz', '作用于以 time[k] 结束的控制区间；模仿学习与区间初态配对'],
+    ['episode.h5 / MP4', '25 Hz', 'HDF5 存 RGB/深度/跟随相机位姿/控制索引；MP4 合成顶视/手部跟随/侧视三视角']
+  ],
+  g1: [
+    ['trajectory.npz · time', '50 Hz (0.02s)', '仿真时间戳序列（秒）'],
+    ['qpos / qvel', '50 Hz', '全场景广义坐标与速度（含浮动底座 G1 + Shadow Hand + 软体自由度，地址见 columns.json）'],
+    ['ctrl / controls.csv', '50 Hz', '49 维执行器目标：前 29 维 G1 全身力矩 + 后 20 维 Shadow Hand 位置/肌腱目标'],
+    ['object_xyz / palm_xyz', '50 Hz', '世界坐标系下软体顶点平均位置与手掌位置（单位 m）'],
+    ['feet / phase / min_J', '50 Hz', '双足接触状态、任务阶段标签、累计最小四面体局部体积比'],
+    ['events.jsonl / result.json', '事件级 / 回合级', '阶段切换时间戳与完整 QC 验收结果（视觉误差/复位误差/重叠量/通过标志）']
+  ]
+};
+
+function renderSchema(which, el) {
+  if (el) {
+    el.parentElement.querySelectorAll('.gh-btn').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+  }
+  const rows = SCHEMAS[which].map(r => `<tr><td><code>${r[0]}</code></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+  document.getElementById('schemaTableWrap').innerHTML = `<table><thead><tr><th>字段 / 文件</th><th>频率 / 粒度</th><th>工程含义与用途</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+selectStage(0);
+renderSchema('flex');
+}
+
+function toggleTheme() {
+  const html = document.documentElement, isDark = html.getAttribute('data-theme') === 'dark';
+  html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+  document.getElementById('themeToggle').textContent = isDark ? '🌙 Dark' : '☀️ Light';
+}
+function openLightbox(src) {
+  document.getElementById('lightboxImg').src = src;
+  document.getElementById('lightbox').classList.add('open');
+}
+
+selectFlexClip(FLEX_CLIPS[0].id);
+renderV631('C');
+renderG1Bars();
+renderG1Cases();
+
+const PIPE_STAGES = [
+  {
+    title: 'STAGE 01 · 程序化资产生成与域随机化',
+    inputs: '基础几何模板、材料分布范围（质量 38~65 g、杨氏模量 13~60 kPa、摩擦 μ）、随机种子池',
+    outputs: '36 个 FEM 四面体模型（FlexLab） / 独立可移植 scene.xml & g1.xml（G1-Shadow）+ materials.csv',
+    guard: '严格按种子锁定几何与初始位姿，支持跨控制组同初态配对；已完成的种子续跑时自动跳过不覆写。'
+  },
+  {
+    title: 'STAGE 02 · 多速率无渲染批量仿真采集',
+    inputs: '场景 XML + C 扩展 bulk.so（抗体积塌陷）+ 控制器（触觉闭环 / PPO / 独立 MjData 前瞻 MPC）',
+    outputs: 'perception.npz（带噪初始 RGB-D）、trajectory.npz（qpos/qvel/tactile/min_J）、controls.csv、events.jsonl',
+    guard: '策略感知帧与后渲染三视角视频严格隔离；ctrl[k] 与对应控制区间初态严格对齐，避免模仿学习错帧。'
+  },
+  {
+    title: 'STAGE 03 · 全链路 SHA-256 哈希校验与物理自动 QC',
+    inputs: '原始 RGB-D 输入、轨迹数组、接触力与四面体顶点坐标',
+    outputs: 'RECORDS.sha256、frozen.sha256、每回合 result.json（含 min_J / flipped / penetration / reset_rad）',
+    guard: '强制拦截 min_J ≤ 0.10、单元翻转、12 mm 环境穿透、碰盘与求解器告警，物理失真绝不混入成功集。'
+  },
+  {
+    title: 'STAGE 04 · 四桶分流与多模态格式交付',
+    inputs: '全部已审计回合的 result.json 与原始轨迹',
+    outputs: 'candidate / task_failure / quarantine / planning 四桶 CSV + HDF5（RGB/深度/外参）+ 三视角 MP4',
+    guard: '完整保留失败与隔离样本供根因分析；同时提醒含同种子多控制器的候选集须按种子分组切分 train/test。'
+  },
+  {
+    title: 'STAGE 05 · 确定性重放验证与配对统计审计',
+    inputs: '冻结的 deliverable_bundle、replay.py、paired_l4.py',
+    outputs: '905009 重复试验一致性报告、5,000 次种子聚类 Bootstrap 95% CI、单文件离线 HTML 汇报',
+    guard: 'replay.py --verify 逐帧恢复状态验证与冻结结果一致；所有统计推断仅基于同种子配对，不跨批次硬比。'
+  }
+];
+
+function selectStage(idx, el) {
+  if (el) {
+    document.querySelectorAll('#flowSteps .flow-step').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+  }
+  const s = PIPE_STAGES[idx];
+  document.getElementById('flowDetail').innerHTML =
+    `<div style="font-weight:700; font-size:14.5px; margin-bottom:8px; color:var(--accent);">${s.title}</div>` +
+    `<div style="margin-bottom:5px;"><strong>输入：</strong>${s.inputs}</div>` +
+    `<div style="margin-bottom:5px;"><strong>产出：</strong><code>${s.outputs}</code></div>` +
+    `<div><strong>工程防错护栏：</strong>${s.guard}</div>`;
+}
+
+const SCHEMAS = {
+  flex: [
+    ['perception.npz', '初始帧', '带噪 RGB + 毫米深度图（策略真实输入，与后渲染隔离）'],
+    ['qpos / qvel', '50 Hz', '7 轴 Panda 机械臂 + 16 轴 Allegro 手指 + 软体四面体顶点位移/速度'],
+    ['tactile', '100 Hz', '212 个虚拟触点，末轴为 [法向力, 局部剪切1, 局部剪切2]（单位 N）'],
+    ['feedback', '50 Hz', '控制时刻、总载荷、指间距、估计刚度（N/mm，-1 未估计）、目标载荷、闭合修正'],
+    ['ctrl[k]', '50 Hz', '作用于以 time[k] 结束的控制区间；模仿学习与区间初态配对'],
+    ['episode.h5 / MP4', '25 Hz', 'HDF5 存 RGB/深度/跟随相机位姿/控制索引；MP4 合成顶视/手部跟随/侧视三视角']
+  ],
+  g1: [
+    ['trajectory.npz · time', '50 Hz (0.02s)', '仿真时间戳序列（秒）'],
+    ['qpos / qvel', '50 Hz', '全场景广义坐标与速度（含浮动底座 G1 + Shadow Hand + 软体自由度，地址见 columns.json）'],
+    ['ctrl / controls.csv', '50 Hz', '49 维执行器目标：前 29 维 G1 全身力矩 + 后 20 维 Shadow Hand 位置/肌腱目标'],
+    ['object_xyz / palm_xyz', '50 Hz', '世界坐标系下软体顶点平均位置与手掌位置（单位 m）'],
+    ['feet / phase / min_J', '50 Hz', '双足接触状态、任务阶段标签、累计最小四面体局部体积比'],
+    ['events.jsonl / result.json', '事件级 / 回合级', '阶段切换时间戳与完整 QC 验收结果（视觉误差/复位误差/重叠量/通过标志）']
+  ]
+};
+
+function renderSchema(which, el) {
+  if (el) {
+    el.parentElement.querySelectorAll('.gh-btn').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+  }
+  const rows = SCHEMAS[which].map(r => `<tr><td><code>${r[0]}</code></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+  document.getElementById('schemaTableWrap').innerHTML = `<table><thead><tr><th>字段 / 文件</th><th>频率 / 粒度</th><th>工程含义与用途</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+selectStage(0);
+renderSchema('flex');
+</script>
+</body>
+</html>
